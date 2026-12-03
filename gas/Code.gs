@@ -78,21 +78,18 @@ function getOrCreateDoc(book) {
   return DocumentApp.create((book.heTitle || book.title) + " - פרשנות");
 }
 
-function sefariaUrl(ref) {
-  return "https://www.sefaria.org/" + String(ref || "").replace(/ /g, "_");
-}
-
-/** Appends a paragraph and right-aligns it (RTL content, LTR-default Docs). */
+/** Appends an RTL paragraph (right-to-left direction + right-aligned). */
 function appendRightParagraph(body, text) {
   var p = body.appendParagraph(text);
+  p.setLeftToRight(false);
   p.setAlignment(DocumentApp.HorizontalAlignment.RIGHT);
   return p;
 }
 
-/** Appends a right-aligned paragraph whose text is a clickable link to Sefaria. */
-function appendSefariaLink(body, ref) {
-  var p = appendRightParagraph(body, ref);
-  p.editAsText().setLinkUrl(0, ref.length - 1, sefariaUrl(ref)).setUnderline(true).setForegroundColor("#1155cc");
+/** Appends an RTL paragraph whose text is a clickable link to url. */
+function appendLinkParagraph(body, label, url) {
+  var p = appendRightParagraph(body, label);
+  p.editAsText().setLinkUrl(0, label.length - 1, url).setUnderline(true).setForegroundColor("#1155cc");
   return p;
 }
 
@@ -179,6 +176,7 @@ function handleExport(payload) {
   var book = payload.book;
   var mode = payload.mode;
   var entries = payload.entries || [];
+  var bookUrl = payload.bookUrl || "";
   var ss = getOrCreateSheet(book);
   var doc = getOrCreateDoc(book);
   var body = doc.getBody();
@@ -188,24 +186,23 @@ function handleExport(payload) {
     appendRightParagraph(body, "--- גרסה חדשה מתאריך " + new Date().toLocaleString() + " ---").setHeading(
       DocumentApp.ParagraphHeading.HEADING2
     );
+    if (bookUrl) appendLinkParagraph(body, "קישור לספריא", bookUrl);
   } else if (body.getText().trim() === "") {
     appendRightParagraph(body, (book.heTitle || book.title) + " - פרשנות").setHeading(
       DocumentApp.ParagraphHeading.TITLE
     );
+    if (bookUrl) appendLinkParagraph(body, "קישור לספריא", bookUrl);
   }
 
   entries.forEach(function (entry) {
-    // Title on top (optional section heading), then the source text, then a
-    // link back to Sefaria instead of a plain ref prefix, then the comment
-    // at the bottom.
+    // Title on top (optional section heading), then the source text, then
+    // the comment at the bottom. No per-paragraph Sefaria link: the document
+    // carries one link at the top.
     if (entry.title) {
       appendRightParagraph(body, entry.title).setBold(true).setHeading(DocumentApp.ParagraphHeading.HEADING1);
     }
     if (entry.heText) {
       appendRightParagraph(body, entry.heText);
-    }
-    if (entry.ref && entry.ref.indexOf("custom:") !== 0) {
-      appendSefariaLink(body, entry.ref);
     }
     if (entry.text) {
       appendRightParagraph(body, entry.text);

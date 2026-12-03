@@ -1284,7 +1284,7 @@ SC.App = (function () {
   // Walks every section of the book (or, if scoped, just within that scope)
   // via next/prev chaining, producing one row per line whether or not it
   // has commentary - a text-only row still shows the source in the Doc.
-  async function collectFullText(book) {
+  async function collectFullText(book, onProgress) {
     if (book.source === "custom") return collectCustomFullText(book);
     const commentary = state.commentary[book.id] || {};
     const start = await SC.Api.getSection(book.scopeRef || book.title);
@@ -1293,6 +1293,7 @@ SC.App = (function () {
     let guard = 0;
     while (sectionRef && guard < 1000) {
       guard++;
+      if (onProgress) onProgress(guard);
       const section = await SC.Api.getSection(sectionRef);
       const lines = section.he.length ? section.he : section.text;
       const enLines = section.text;
@@ -1336,18 +1337,26 @@ SC.App = (function () {
     return entries;
   }
 
+  // Exports always cover the whole book (every paragraph, with its title and
+  // comment where there is one), not just the paragraphs that have comments.
+  function exportProgress(sections) {
+    $("export-status").textContent = `אוסף את כל הספר... ${sections} קטעים`;
+  }
+
+  // One Sefaria link for the whole exported document (top of the file),
+  // instead of a link under every paragraph. Local books have none.
+  function exportBookUrl(book) {
+    return book.source === "custom" ? null : SC.Api.sefariaUrl(book.scopeRef || book.title);
+  }
+
   async function exportBook(mode) {
     if (!state.settings.gasUrl) {
       SC.UI.toast("יש להגדיר כתובת Google Apps Script בהגדרות תחילה", true);
       return;
     }
-    const fullText = $("chk-export-full-text").checked;
-    $("export-status").textContent = fullText
-      ? "אוסף את הטקסט המלא... זה עשוי לקחת זמן לספרים גדולים"
-      : "אוסף פרשנות...";
     let all;
     try {
-      all = fullText ? await collectFullText(currentBook) : sortedEntries(currentBook.id);
+      all = await collectFullText(currentBook, exportProgress);
     } catch (err) {
       $("export-status").textContent = "";
       SC.UI.toast(err.message || "שגיאה באיסוף הטקסט", true);
@@ -1372,6 +1381,7 @@ SC.App = (function () {
         action: "export",
         mode,
         book: bookRef(currentBook),
+        bookUrl: exportBookUrl(currentBook),
         entries,
       });
       currentBook.sheetId = res.sheetId || currentBook.sheetId;
@@ -1398,13 +1408,9 @@ SC.App = (function () {
   // export there's no "update only" concept, since there's no persisted
   // remote file to diff against - it's always the current full set.
   async function exportDocx() {
-    const fullText = $("chk-export-full-text").checked;
-    $("export-status").textContent = fullText
-      ? "אוסף את הטקסט המלא... זה עשוי לקחת זמן לספרים גדולים"
-      : "אוסף פרשנות...";
     let entries;
     try {
-      entries = fullText ? await collectFullText(currentBook) : sortedEntries(currentBook.id);
+      entries = await collectFullText(currentBook, exportProgress);
     } catch (err) {
       $("export-status").textContent = "";
       SC.UI.toast(err.message || "שגיאה באיסוף הטקסט", true);
@@ -1428,49 +1434,62 @@ SC.App = (function () {
     }
   }
 
-  // Mirrors gas/Code.gs's handleExport layout: title on top, source text,
-  // a clickable Sefaria link, then the comment - all right-aligned.
+  // Mirrors gas/Code.gs's handleExport layout: title and one Sefaria link
+  // on top, then per paragraph: heading, source text, comment, tags. The whole document is RTL:
+  // every paragraph is bidirectional (so it is right-aligned by default and
+  // punctuation/numbers order correctly), Hebrew runs are marked RTL, and the
+  // default style is RTL + Hebrew so Word's spell-check and fonts match.
   function buildDocxBlob(book, entries) {
-    const { Document, Packer, Paragraph, TextRun, ExternalHyperlink, HeadingLevel, AlignmentType } = window.docx;
+    const { Document, Packer, Paragraph, TextRun, ExternalHyperlink, HeadingLevel } = window.docx;
     const label = book.heTitle + (book.scopeHeRef ? " - " + book.scopeHeRef : "");
 
-    const rightPara = (opts) => new Paragraph({ alignment: AlignmentType.RIGHT, bidirectional: true, ...opts });
+    const para = (opts) => new Paragraph({ bidirectional: true, ...opts });
+    const heRun = (text, extra) => new TextRun({ text, rightToLeft: true, ...extra });
 
-    const children = [rightPara({ text: label + " - פרשנות", heading: HeadingLevel.TITLE })];
+    const children = [para({ heading: HeadingLevel.TITLE, children: [heRun(label + " - פרשנות")] })];
+    const bookUrl = exportBookUrl(book);
+    if (bookUrl) {
+      children.push(
+        para({
+          children: [
+            new ExternalHyperlink({
+              link: bookUrl,
+              children: [new TextRun({ text: "קישור לספריא", rightToLeft: true, color: "1155CC", underline: {} })],
+            }),
+          ],
+        })
+      );
+    }
 
     entries.forEach((entry) => {
       if (entry.title) {
-        children.push(
-          rightPara({ heading: HeadingLevel.HEADING_1, children: [new TextRun({ text: entry.title, bold: true })] })
-        );
+        children.push(para({ heading: HeadingLevel.HEADING_1, children: [heRun(entry.title, { bold: true })] }));
       }
       if (entry.heText) {
-        children.push(rightPara({ children: [new TextRun(entry.heText)] }));
-      }
-      if (entry.ref && !entry.ref.startsWith("custom:")) {
-        children.push(
-          rightPara({
-            children: [
-              new ExternalHyperlink({
-                link: SC.Api.sefariaUrl(entry.ref),
-                children: [new TextRun({ text: entry.ref, color: "1155CC", underline: {} })],
-              }),
-            ],
-          })
-        );
+        children.push(para({ children: [heRun(entry.heText)] }));
       }
       if (entry.text) {
-        children.push(rightPara({ children: [new TextRun(entry.text)] }));
+        children.push(para({ children: [heRun(entry.text)] }));
       }
       if (entry.tags && entry.tags.length) {
-        children.push(
-          rightPara({ children: [new TextRun({ text: "תגיות: " + entry.tags.join(", "), italics: true })] })
-        );
+        children.push(para({ children: [heRun("תגיות: " + entry.tags.join(", "), { italics: true })] }));
       }
-      children.push(rightPara({ text: "" }));
+      children.push(para({ children: [] }));
     });
 
-    return Packer.toBlob(new Document({ sections: [{ children }] }));
+    return Packer.toBlob(
+      new Document({
+        styles: {
+          default: {
+            document: {
+              run: { rightToLeft: true, language: { value: "he-IL", bidirectional: "he-IL" } },
+              paragraph: { bidirectional: true },
+            },
+          },
+        },
+        sections: [{ children }],
+      })
+    );
   }
 
   function downloadBlob(blob, filename) {
