@@ -3,7 +3,7 @@
 // for fixes) - shown on the "מה חדש?" screen in Settings.
 window.SC = window.SC || {};
 
-SC.APP_VERSION = "1.17.1";
+SC.APP_VERSION = "1.18.0";
 
 // Files the offline service worker precaches (sw.js) and the "check for
 // update" button re-fetches past the HTTP cache. Add new static files here.
@@ -34,6 +34,8 @@ SC.CHANGELOG = [
     changes: [
       "ייצוא תמיד כולל את כל הספר - כל הפסקאות עם הכותרות והפרשנות, לא רק פסקאות שיש בהן פרשנות (תיבת הסימון בוטלה)",
       "קובץ ה-Word מיוצא כמסמך מימין לשמאל (RTL) מלא: כיוון הפסקאות, הטקסט העברי והסגנון הכללי",
+      "ייצוא ל-Google Docs גם הוא מימין לשמאל (דורש פריסה מחדש של ה-Apps Script - מתבצעת אוטומטית)",
+      "בייצוא אין עוד קישור לספריא מתחת לכל פסקה - קישור אחד בראש המסמך",
     ],
   },
   {

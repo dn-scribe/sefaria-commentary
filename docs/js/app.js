@@ -1343,6 +1343,12 @@ SC.App = (function () {
     $("export-status").textContent = `אוסף את כל הספר... ${sections} קטעים`;
   }
 
+  // One Sefaria link for the whole exported document (top of the file),
+  // instead of a link under every paragraph. Local books have none.
+  function exportBookUrl(book) {
+    return book.source === "custom" ? null : SC.Api.sefariaUrl(book.scopeRef || book.title);
+  }
+
   async function exportBook(mode) {
     if (!state.settings.gasUrl) {
       SC.UI.toast("יש להגדיר כתובת Google Apps Script בהגדרות תחילה", true);
@@ -1375,6 +1381,7 @@ SC.App = (function () {
         action: "export",
         mode,
         book: bookRef(currentBook),
+        bookUrl: exportBookUrl(currentBook),
         entries,
       });
       currentBook.sheetId = res.sheetId || currentBook.sheetId;
@@ -1427,8 +1434,8 @@ SC.App = (function () {
     }
   }
 
-  // Mirrors gas/Code.gs's handleExport layout: title on top, source text,
-  // a clickable Sefaria link, then the comment. The whole document is RTL:
+  // Mirrors gas/Code.gs's handleExport layout: title and one Sefaria link
+  // on top, then per paragraph: heading, source text, comment, tags. The whole document is RTL:
   // every paragraph is bidirectional (so it is right-aligned by default and
   // punctuation/numbers order correctly), Hebrew runs are marked RTL, and the
   // default style is RTL + Hebrew so Word's spell-check and fonts match.
@@ -1440,6 +1447,19 @@ SC.App = (function () {
     const heRun = (text, extra) => new TextRun({ text, rightToLeft: true, ...extra });
 
     const children = [para({ heading: HeadingLevel.TITLE, children: [heRun(label + " - פרשנות")] })];
+    const bookUrl = exportBookUrl(book);
+    if (bookUrl) {
+      children.push(
+        para({
+          children: [
+            new ExternalHyperlink({
+              link: bookUrl,
+              children: [new TextRun({ text: "קישור לספריא", rightToLeft: true, color: "1155CC", underline: {} })],
+            }),
+          ],
+        })
+      );
+    }
 
     entries.forEach((entry) => {
       if (entry.title) {
@@ -1447,18 +1467,6 @@ SC.App = (function () {
       }
       if (entry.heText) {
         children.push(para({ children: [heRun(entry.heText)] }));
-      }
-      if (entry.ref && !entry.ref.startsWith("custom:")) {
-        children.push(
-          para({
-            children: [
-              new ExternalHyperlink({
-                link: SC.Api.sefariaUrl(entry.ref),
-                children: [new TextRun({ text: entry.ref, color: "1155CC", underline: {} })],
-              }),
-            ],
-          })
-        );
       }
       if (entry.text) {
         children.push(para({ children: [heRun(entry.text)] }));
