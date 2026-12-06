@@ -32,10 +32,17 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(req.url);
   if (req.method !== "GET" || url.origin !== self.location.origin) return;
   event.respondWith(
-    caches.match(req, { ignoreSearch: true }).then((hit) => {
-      if (hit) return hit;
-      if (req.mode === "navigate") return caches.match("index.html");
-      return fetch(req);
-    })
+    caches
+      .match(req, { ignoreSearch: true })
+      .then((hit) => {
+        if (hit) return hit;
+        // Page loads fall back to the cached shell, but if that cache is
+        // missing or half-installed, go to the network instead of handing
+        // the browser nothing (which shows as ERR_FAILED and locks the
+        // device out until site data is cleared).
+        if (req.mode === "navigate") return caches.match("index.html").then((shell) => shell || fetch(req));
+        return fetch(req);
+      })
+      .catch(() => fetch(req))
   );
 });
