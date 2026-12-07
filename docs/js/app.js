@@ -1094,7 +1094,11 @@ SC.App = (function () {
       return;
     }
     const { chapterIndex, paragraphIndex } = parseCustomParagraphRef(ref);
-    currentBook.customContent.chapters[chapterIndex].paragraphs[paragraphIndex].text = text;
+    const para = currentBook.customContent.chapters[chapterIndex].paragraphs[paragraphIndex];
+    para.text = text;
+    // Per-paragraph stamp so book-list sync can merge edits from different
+    // devices (see mergeCustomContent) instead of one device's copy winning.
+    para.editedAt = Date.now();
     currentBook.updatedAt = Date.now();
     await persist();
     refreshCustomSections();
@@ -1187,9 +1191,13 @@ SC.App = (function () {
     if (!state.settings.gasUrl) return;
     try {
       const remote = await SC.Api.getBookList(state.settings.gasUrl);
-      mergeRemoteBookList(remote);
+      const customChanged = mergeRemoteBookList(remote);
       await persist();
       renderBookListOnly();
+      if (customChanged && currentBook && currentBook.source === "custom" && currentSection) {
+        refreshCustomSections();
+        renderCurrentSectionPreservingScroll();
+      }
       await SC.Api.setBookList(state.settings.gasUrl, state.books, state.deletedBookIds);
     } catch (err) {
       console.warn("Book list sync failed", err);
@@ -1230,8 +1238,14 @@ SC.App = (function () {
     // other side has - a stale device that merely opened the book (bumping
     // its updatedAt) must not wipe the link another device created.
     const LINK_KEYS = ["sheetId", "sheetUrl", "docId", "docUrl"];
+    let customChanged = false;
     finalBooks.forEach((b) => {
       const other = remoteBooks.find((rb) => rb.id === b.id);
+      const localCopy = state.books.find((lb) => lb.id === b.id);
+      // Merge custom source text from whichever copy lost, both directions.
+      if (other && localCopy && other !== localCopy && mergeCustomContent(b, b === localCopy ? other : localCopy)) {
+        customChanged = true;
+      }
       if (!other || other === b) return;
       LINK_KEYS.forEach((k) => {
         if (!b[k] && other[k]) b[k] = other[k];
@@ -1247,6 +1261,34 @@ SC.App = (function () {
     finalBooks.forEach((b) => {
       if (!state.commentary[b.id]) state.commentary[b.id] = {};
     });
+    return customChanged;
+  }
+
+  // Source-paragraph edits of a local (custom) book live in the book record
+  // itself, so whichever side wins the book's updatedAt (which merely opening
+  // a book bumps) used to overwrite the other device's edits. Merge them per
+  // paragraph instead, newest editedAt wins. If the two copies don't have the
+  // same shape (can't pair paragraphs up), keep the winner's content.
+  // Returns true if b's text changed.
+  function mergeCustomContent(b, other) {
+    if (!b.customContent || !other.customContent) return false;
+    const bc = b.customContent.chapters || [];
+    const oc = other.customContent.chapters || [];
+    const sameShape =
+      bc.length === oc.length && bc.every((c, i) => c.paragraphs.length === oc[i].paragraphs.length);
+    if (!sameShape) return false;
+    let changed = false;
+    bc.forEach((c, ci) => {
+      c.paragraphs.forEach((p, pi) => {
+        const o = oc[ci].paragraphs[pi];
+        if ((o.editedAt || 0) > (p.editedAt || 0) && o.text !== p.text) {
+          p.text = o.text;
+          p.editedAt = o.editedAt;
+          changed = true;
+        }
+      });
+    });
+    return changed;
   }
 
   function bookRef(book) {

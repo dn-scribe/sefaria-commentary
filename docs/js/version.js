@@ -3,7 +3,7 @@
 // for fixes) - shown on the "מה חדש?" screen in Settings.
 window.SC = window.SC || {};
 
-SC.APP_VERSION = "1.18.1";
+SC.APP_VERSION = "1.18.2";
 
 // Files the offline service worker precaches (sw.js) and the "check for
 // update" button re-fetches past the HTTP cache. Add new static files here.
@@ -28,6 +28,11 @@ SC.SHELL_FILES = [
 ];
 
 SC.CHANGELOG = [
+  {
+    version: "1.18.2",
+    date: "2026-12-07",
+    changes: ["תיקון: עריכות של פסקאות בספר מקומי לא הגיעו למכשירים אחרים (מכשיר שרק פתח את הספר דרס אותן) - כעת העריכות ממוזגות לפי פסקה, והעריכה האחרונה בכל פסקה מנצחת"],
+  },
   {
     version: "1.18.1",
     date: "2026-12-06",
