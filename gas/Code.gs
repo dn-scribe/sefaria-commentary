@@ -17,6 +17,14 @@
  * this script never has to keep its own index of books.
  */
 
+/**
+ * Version of this script's behavior. Bump it whenever Code.gs changes in a
+ * way the app depends on, together with SC.GAS_VERSION_REQUIRED in
+ * docs/js/version.js - the app compares the two (via "ping") to detect that
+ * its Settings URL points at an outdated deployment.
+ */
+var GAS_VERSION = 2;
+
 function doGet() {
   return ContentService.createTextOutput("Sefaria Commentary GAS endpoint is running.");
 }
@@ -27,7 +35,7 @@ function doPost(e) {
     var payload = JSON.parse(e.postData.contents);
     switch (payload.action) {
       case "ping":
-        result = { ok: true };
+        result = { ok: true, version: GAS_VERSION };
         break;
       case "sync":
         result = handleSync(payload);

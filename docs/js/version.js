@@ -3,7 +3,11 @@
 // for fixes) - shown on the "מה חדש?" screen in Settings.
 window.SC = window.SC || {};
 
-SC.APP_VERSION = "1.19.3";
+SC.APP_VERSION = "1.20.0";
+
+// The Apps Script behavior version this app needs (GAS_VERSION in
+// gas/Code.gs, reported by its "ping"). Bump both together.
+SC.GAS_VERSION_REQUIRED = 2;
 
 // Files the offline service worker precaches (sw.js) and the "check for
 // update" button re-fetches past the HTTP cache. Add new static files here.
@@ -28,6 +32,11 @@ SC.SHELL_FILES = [
 ];
 
 SC.CHANGELOG = [
+  {
+    version: "1.20.0",
+    date: "2026-12-10",
+    changes: ["האפליקציה בודקת איזו גרסה של סקריפט Google רצה בפועל: בלחיצה על \"בדיקת חיבור\" ובכל ייצוא ל-Google Docs, עם אזהרה אם הכתובת בהגדרות מובילה לסקריפט ישן"],
+  },
   {
     version: "1.19.3",
     date: "2026-12-09",
