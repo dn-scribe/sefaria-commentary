@@ -3,7 +3,7 @@
 // for fixes) - shown on the "מה חדש?" screen in Settings.
 window.SC = window.SC || {};
 
-SC.APP_VERSION = "1.19.2";
+SC.APP_VERSION = "1.19.3";
 
 // Files the offline service worker precaches (sw.js) and the "check for
 // update" button re-fetches past the HTTP cache. Add new static files here.
@@ -28,6 +28,11 @@ SC.SHELL_FILES = [
 ];
 
 SC.CHANGELOG = [
+  {
+    version: "1.19.3",
+    date: "2026-12-09",
+    changes: ["ייצוא גרסה מלאה חדשה ל-Google Drive מחליף כעת את תוכן המסמך (במקום להוסיף בסופו); הגרסאות הקודמות נשמרות בהיסטוריית הגרסאות של Google"],
+  },
   {
     version: "1.19.2",
     date: "2026-12-09",

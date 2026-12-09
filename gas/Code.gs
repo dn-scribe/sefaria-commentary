@@ -187,8 +187,8 @@ function handleGetCommentary(payload) {
 /**
  * Writes original text + comments into the Doc.
  * mode "update": appends only the entries the client says are new/changed.
- * mode "replace": inserts a dated divider (old content is kept, never
- * erased, so history is preserved) and appends a fresh full copy after it.
+ * mode "replace": clears the Doc and writes a fresh full copy (the Doc's
+ * own version history in Drive keeps the previous content).
  */
 function handleExport(payload) {
   var book = payload.book;
@@ -199,17 +199,14 @@ function handleExport(payload) {
   var doc = getOrCreateDoc(book);
   var body = doc.getBody();
 
-  if (mode === "replace" && body.getText().trim() !== "") {
-    body.appendPageBreak();
-    appendRightParagraph(body, "--- גרסה חדשה מתאריך " + new Date().toLocaleString() + " ---").setHeading(
-      DocumentApp.ParagraphHeading.HEADING2
-    );
-    if (bookUrl) appendLinkParagraph(body, "קישור לספריא", bookUrl);
-  } else if (body.getText().trim() === "") {
+  if (mode === "replace") body.clear();
+  var wroteTitle = false;
+  if (body.getText().trim() === "") {
     appendRightParagraph(body, (book.heTitle || book.title) + " - פרשנות").setHeading(
       DocumentApp.ParagraphHeading.TITLE
     );
     if (bookUrl) appendLinkParagraph(body, "קישור לספריא", bookUrl);
+    wroteTitle = true;
   }
 
   var lastChapter = null;
@@ -236,6 +233,13 @@ function handleExport(payload) {
     }
     appendBodyParagraph(body, "", false);
   });
+  // body.clear() (and a brand-new Doc) leaves one empty paragraph at the top.
+  if (wroteTitle && body.getNumChildren() > 1) {
+    var first = body.getChild(0);
+    if (first.getType() === DocumentApp.ElementType.PARAGRAPH && first.asParagraph().getText() === "") {
+      body.removeChild(first);
+    }
+  }
   doc.saveAndClose();
 
   return {
