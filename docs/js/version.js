@@ -3,7 +3,7 @@
 // for fixes) - shown on the "מה חדש?" screen in Settings.
 window.SC = window.SC || {};
 
-SC.APP_VERSION = "1.18.3";
+SC.APP_VERSION = "1.19.0";
 
 // Files the offline service worker precaches (sw.js) and the "check for
 // update" button re-fetches past the HTTP cache. Add new static files here.
@@ -28,6 +28,11 @@ SC.SHELL_FILES = [
 ];
 
 SC.CHANGELOG = [
+  {
+    version: "1.19.0",
+    date: "2026-12-09",
+    changes: ["ייצוא Word: כותרת הפרק בסגנון כותרת 1, כותרת הפסקה בכותרת 2, וההערות בגופן וסגנון נפרדים (Arial כחול, מוזח עם קו צד)"],
+  },
   {
     version: "1.18.3",
     date: "2026-12-09",
