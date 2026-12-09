@@ -1393,10 +1393,32 @@ SC.App = (function () {
     return book.source === "custom" ? null : SC.Api.sefariaUrl(book.scopeRef || book.title);
   }
 
+  // Asks the script (via "ping") which version it runs. A script from before
+  // versioning replies without one, which counts as outdated (version 0).
+  async function checkGasVersion(url) {
+    const res = await SC.Api.callGas(url, { action: "ping" });
+    const version = Number(res.version) || 0;
+    return { version, ok: version >= SC.GAS_VERSION_REQUIRED };
+  }
+
+  function gasOutdatedMessage(version) {
+    return `הסקריפט של Google שאליו מחוברת האפליקציה ישן (גרסה ${version}, נדרשת ${SC.GAS_VERSION_REQUIRED}). ` +
+      "כנראה הכתובת בהגדרות שייכת לפריסה שלא מתעדכנת אוטומטית - ראו gas/README.md.";
+  }
+
   async function exportBook(mode) {
     if (!state.settings.gasUrl) {
       SC.UI.toast("יש להגדיר כתובת Google Apps Script בהגדרות תחילה", true);
       return;
+    }
+    try {
+      const check = await checkGasVersion(state.settings.gasUrl);
+      if (!check.ok && !confirm(gasOutdatedMessage(check.version) + "\n\nהייצוא עלול לצאת בעיצוב ישן. להמשיך בכל זאת?")) {
+        return;
+      }
+    } catch (err) {
+      // Offline or unreachable: let the export attempt report its own error.
+      console.warn("Script version check failed", err);
     }
     let all;
     try {
@@ -1605,8 +1627,10 @@ SC.App = (function () {
       }
       $("settings-status").textContent = "בודק חיבור...";
       try {
-        await SC.Api.callGas(url, { action: "ping" });
-        $("settings-status").textContent = "✅ החיבור תקין";
+        const check = await checkGasVersion(url);
+        $("settings-status").textContent = check.ok
+          ? `✅ החיבור תקין (גרסת סקריפט ${check.version})`
+          : "⚠️ " + gasOutdatedMessage(check.version);
       } catch (err) {
         $("settings-status").textContent = "❌ " + (err.message || "החיבור נכשל");
       }

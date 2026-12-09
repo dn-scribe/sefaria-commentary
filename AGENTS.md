@@ -43,6 +43,10 @@ did *not* happen) in any summary of a change.
   same PR. The version is the service-worker cache key, so without the
   bump installed copies of the app never pick up the change. New static
   files also go in `SC.SHELL_FILES`.
+- When a change to `gas/Code.gs` alters behavior the app depends on, bump
+  `GAS_VERSION` in `gas/Code.gs` and `SC.GAS_VERSION_REQUIRED` in
+  `docs/js/version.js` together - the app's "ping" check uses them to warn
+  when its Settings URL points at an outdated Apps Script deployment.
 - One PR per feature/fix, via `gh pr create` / `gh pr merge`.
 - State plainly, after each change, whether `gas/**` was touched and
   therefore whether the deploy-gas workflow will fire.
