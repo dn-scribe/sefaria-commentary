@@ -10,6 +10,7 @@ SC.UI = (function () {
     document.querySelectorAll(".screen").forEach((el) => el.classList.remove("active"));
     $(`screen-${name}`).classList.add("active");
     $("app-header").hidden = name === "auth";
+    $("app-title-text").parentElement.classList.toggle("reader-title", name === "reader");
     if (name !== "reader") $("app-title-text").textContent = DEFAULT_TITLE;
   }
 
