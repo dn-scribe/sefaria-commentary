@@ -33,7 +33,11 @@ body {
   top: 0;
   z-index: 10;
 }
-.app-title { margin: 0; font-size: 1.2rem; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.app-title { margin: 0; font-size: 1.2rem; min-width: 0; flex: 1; }
+/* In the reader the header shows "book — chapter": smaller, and wrapping onto
+   several lines so the whole chapter title is visible. */
+.app-title.reader-title { font-size: 0.9rem; line-height: 1.3; overflow-wrap: anywhere; }
+.app-header .header-actions { flex-shrink: 0; margin-inline-start: 0.5rem; }
 .version-badge { font-size: 0.65rem; color: var(--muted); font-weight: normal; vertical-align: middle; }
 
 .changelog-entry {
