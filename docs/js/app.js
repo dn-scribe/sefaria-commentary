@@ -1535,7 +1535,14 @@ SC.App = (function () {
         styles: {
           default: {
             document: {
-              run: { rightToLeft: true, language: { value: "he-IL", bidirectional: "he-IL" } },
+              // Explicit font for every script: without it Word (notably on
+              // phones) has no Hebrew glyphs for the default font and shows
+              // empty boxes for headings and source text.
+              run: {
+                font: { ascii: "Times New Roman", hAnsi: "Times New Roman", cs: "Times New Roman", eastAsia: "Times New Roman" },
+                rightToLeft: true,
+                language: { value: "he-IL", bidirectional: "he-IL" },
+              },
               paragraph: { bidirectional: true },
             },
           },
