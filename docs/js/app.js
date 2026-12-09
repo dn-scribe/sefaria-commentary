@@ -1344,6 +1344,7 @@ SC.App = (function () {
         const c = commentary[ref];
         entries.push({
           ref,
+          chapter: section.heRef || section.sectionRef,
           heText: SC.UI.stripTags(line),
           enText: SC.UI.stripTags(enLines[i] || ""),
           title: c ? c.title || "" : "",
@@ -1367,6 +1368,7 @@ SC.App = (function () {
         const c = commentary[ref];
         entries.push({
           ref,
+          chapter: chapter.title,
           heText: `${p.letter}. ${p.text}`,
           enText: "",
           title: c ? c.title || "" : "",
@@ -1482,7 +1484,7 @@ SC.App = (function () {
   // punctuation/numbers order correctly), Hebrew runs are marked RTL, and the
   // default style is RTL + Hebrew so Word's spell-check and fonts match.
   function buildDocxBlob(book, entries) {
-    const { Document, Packer, Paragraph, TextRun, ExternalHyperlink, HeadingLevel } = window.docx;
+    const { Document, Packer, Paragraph, TextRun, ExternalHyperlink, HeadingLevel, BorderStyle } = window.docx;
     const label = book.heTitle + (book.scopeHeRef ? " - " + book.scopeHeRef : "");
 
     const para = (opts) => new Paragraph({ bidirectional: true, ...opts });
@@ -1503,18 +1505,27 @@ SC.App = (function () {
       );
     }
 
+    // Chapter title = Heading 1, paragraph title = Heading 2; the source text
+    // keeps the document font, comments get their own paragraph style (a
+    // sans-serif font, bluish color, indented with a side rule) so they stand
+    // apart from the source.
+    let lastChapter = null;
     entries.forEach((entry) => {
+      if (entry.chapter && entry.chapter !== lastChapter) {
+        lastChapter = entry.chapter;
+        children.push(para({ heading: HeadingLevel.HEADING_1, children: [heRun(entry.chapter)] }));
+      }
       if (entry.title) {
-        children.push(para({ heading: HeadingLevel.HEADING_1, children: [heRun(entry.title, { bold: true })] }));
+        children.push(para({ heading: HeadingLevel.HEADING_2, children: [heRun(entry.title)] }));
       }
       if (entry.heText) {
         children.push(para({ children: [heRun(entry.heText)] }));
       }
       if (entry.text) {
-        children.push(para({ children: [heRun(entry.text)] }));
+        children.push(para({ style: "Comment", children: [heRun(entry.text)] }));
       }
       if (entry.tags && entry.tags.length) {
-        children.push(para({ children: [heRun("תגיות: " + entry.tags.join(", "), { italics: true })] }));
+        children.push(para({ style: "Comment", children: [heRun("תגיות: " + entry.tags.join(", "), { italics: true })] }));
       }
       children.push(para({ children: [] }));
     });
@@ -1528,6 +1539,19 @@ SC.App = (function () {
               paragraph: { bidirectional: true },
             },
           },
+          paragraphStyles: [
+            {
+              id: "Comment",
+              name: "Comment",
+              basedOn: "Normal",
+              quickFormat: true,
+              run: { font: "Arial", color: "1F4E79", size: 22 },
+              paragraph: {
+                indent: { left: 360, right: 360 },
+                border: { right: { style: BorderStyle.SINGLE, size: 12, space: 8, color: "9DB7D5" } },
+              },
+            },
+          ],
         },
         sections: [{ children }],
       })
