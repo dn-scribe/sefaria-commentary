@@ -86,6 +86,24 @@ function appendRightParagraph(body, text) {
   return p;
 }
 
+/** Appends a normal-text RTL paragraph, with every attribute set explicitly
+ * (Docs can carry the previous heading's style onto an appended paragraph).
+ * Source text keeps a serif font; comments (isComment) get their own look:
+ * a sans-serif font, blue, indented on both sides. */
+function appendBodyParagraph(body, text, isComment) {
+  var p = appendRightParagraph(body, text);
+  p.setHeading(DocumentApp.ParagraphHeading.NORMAL);
+  p.setBold(false).setItalic(false).setUnderline(false);
+  if (isComment) {
+    p.setFontFamily("Arial").setForegroundColor("#1f4e79").setFontSize(11);
+    p.setIndentStart(18).setIndentEnd(18);
+  } else {
+    p.setFontFamily("Times New Roman").setForegroundColor("#000000").setFontSize(12);
+    p.setIndentStart(0).setIndentEnd(0);
+  }
+  return p;
+}
+
 /** Appends an RTL paragraph whose text is a clickable link to url. */
 function appendLinkParagraph(body, label, url) {
   var p = appendRightParagraph(body, label);
@@ -194,23 +212,29 @@ function handleExport(payload) {
     if (bookUrl) appendLinkParagraph(body, "קישור לספריא", bookUrl);
   }
 
+  var lastChapter = null;
   entries.forEach(function (entry) {
-    // Title on top (optional section heading), then the source text, then
-    // the comment at the bottom. No per-paragraph Sefaria link: the document
-    // carries one link at the top.
+    // Chapter title (Heading 1, whenever the chapter changes), then the
+    // paragraph's optional title (Heading 2), the source text, and the
+    // comment at the bottom in its own font/color/indent. No per-paragraph
+    // Sefaria link: the document carries one link at the top.
+    if (entry.chapter && entry.chapter !== lastChapter) {
+      lastChapter = entry.chapter;
+      appendRightParagraph(body, entry.chapter).setHeading(DocumentApp.ParagraphHeading.HEADING1);
+    }
     if (entry.title) {
-      appendRightParagraph(body, entry.title).setBold(true).setHeading(DocumentApp.ParagraphHeading.HEADING1);
+      appendRightParagraph(body, entry.title).setHeading(DocumentApp.ParagraphHeading.HEADING2);
     }
     if (entry.heText) {
-      appendRightParagraph(body, entry.heText);
+      appendBodyParagraph(body, entry.heText, false);
     }
     if (entry.text) {
-      appendRightParagraph(body, entry.text);
+      appendBodyParagraph(body, entry.text, true);
     }
     if (entry.tags && entry.tags.length) {
-      appendRightParagraph(body, "תגיות: " + entry.tags.join(", ")).setItalic(true);
+      appendBodyParagraph(body, "תגיות: " + entry.tags.join(", "), true).setItalic(true);
     }
-    appendRightParagraph(body, "");
+    appendBodyParagraph(body, "", false);
   });
   doc.saveAndClose();
 
