@@ -3,7 +3,7 @@
 // for fixes) - shown on the "מה חדש?" screen in Settings.
 window.SC = window.SC || {};
 
-SC.APP_VERSION = "1.20.0";
+SC.APP_VERSION = "1.21.0";
 
 // The Apps Script behavior version this app needs (GAS_VERSION in
 // gas/Code.gs, reported by its "ping"). Bump both together.
@@ -32,6 +32,11 @@ SC.SHELL_FILES = [
 ];
 
 SC.CHANGELOG = [
+  {
+    version: "1.21.0",
+    date: "2026-12-27",
+    changes: ["בהוספת ספר או פרק מספריא אפשר לבחור כמה יורד למכשיר: כל הספר, רק 50 הקטעים הראשונים, או אוטומטי (ברירת המחדל) - ספר של עד 200 קטעים יורד כולו"],
+  },
   {
     version: "1.20.0",
     date: "2026-12-10",

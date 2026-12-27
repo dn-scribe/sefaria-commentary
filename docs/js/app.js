@@ -268,7 +268,7 @@ SC.App = (function () {
       await goToBooks();
       SC.UI.toast(`נוסף: ${book.heTitle}`);
       scheduleBookListSync();
-      prefetchNewBook(book);
+      prefetchNewBook(book, $("select-add-download").value);
     } catch (err) {
       SC.UI.toast(err.message || "שגיאה בהוספת הספר", true);
     }
@@ -320,7 +320,7 @@ SC.App = (function () {
       await goToBooks();
       SC.UI.toast(`נוסף: ${book.heTitle} — ${book.scopeHeRef}`);
       scheduleBookListSync();
-      prefetchNewBook(book);
+      prefetchNewBook(book, $("select-add-download").value);
     } catch (err) {
       SC.UI.toast(err.message || "לא ניתן לפענח את ההפניה הזו בספריא", true);
     }
@@ -561,6 +561,19 @@ SC.App = (function () {
   const offlineChecked = {};
   const offlineStartDone = {};
 
+  // "להתחלה" (go home) needs the book's first section offline too -
+  // independent of where the reader is. Cache-first, so cheap once done.
+  async function cacheBookStart(book) {
+    if (offlineStartDone[book.id]) return;
+    try {
+      const start = await SC.Api.getSection(book.scopeRef || book.title);
+      await SC.Api.getSection(start.firstAvailableSectionRef);
+      offlineStartDone[book.id] = true;
+    } catch (e) {
+      /* best-effort, retried on the next navigation */
+    }
+  }
+
   async function ensureOfflineAhead(book, section, announce) {
     if (!book || book.source === "custom" || !section) return;
     if (offlineBusy[book.id] || !navigator.onLine) return;
@@ -569,17 +582,7 @@ SC.App = (function () {
     offlineChecked[book.id] = key;
     offlineBusy[book.id] = true;
     try {
-      // "להתחלה" (go home) needs the book's first section offline too -
-      // independent of where the reader is. Cache-first, so cheap once done.
-      if (!offlineStartDone[book.id]) {
-        try {
-          const start = await SC.Api.getSection(book.scopeRef || book.title);
-          await SC.Api.getSection(start.firstAvailableSectionRef);
-          offlineStartDone[book.id] = true;
-        } catch (e) {
-          /* best-effort, retried on the next navigation */
-        }
-      }
+      await cacheBookStart(book);
       // Walk the already-cached chain after the current section.
       let ahead = 0;
       let last = section;
@@ -711,6 +714,7 @@ SC.App = (function () {
     }
     try {
       const cur = await SC.Api.getSection(book.currentRef || book.title);
+      if (mode === "full") await cacheBookStart(book);
       await walk(cur, "next", mode === "full" ? Infinity : OFFLINE_BATCH);
       if (mode === "full") await walk(cur, "prev", Infinity);
     } catch (e) {
@@ -725,9 +729,21 @@ SC.App = (function () {
     else SC.UI.toast(dl.count ? `הורדה הסתיימה: ${dl.count} קטעים` : "הכול כבר הורד");
   }
 
-  // After adding a Sefaria book: download its first sections in the background.
-  async function prefetchNewBook(book) {
+  // After adding a Sefaria book: download it in the background, as chosen in
+  // the add form. "auto" takes the whole text when the book is short, and only
+  // the first sections otherwise (also when its length can't be determined).
+  const SHORT_BOOK_SECTIONS = 200;
+  async function prefetchNewBook(book, choice) {
     try {
+      let full = choice === "full";
+      if (choice === "auto") {
+        const count = await SC.Api.countSections(book.scopeRef || book.title).catch(() => null);
+        full = count !== null && count <= SHORT_BOOK_SECTIONS;
+      }
+      if (full) {
+        await downloadOffline(book, "full");
+        return;
+      }
       const section = await SC.Api.getSection(book.currentRef);
       ensureOfflineAhead(book, section, true);
     } catch (e) {
