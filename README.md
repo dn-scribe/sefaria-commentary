@@ -9,6 +9,8 @@ A private commentary writing tool integrated with Sefaria, Google Sheets, and Go
 - 📱 Works fully offline with just local storage
 - 🔄 Optional sync via your own Google account: book list, chosen chapters, and reading position sync across devices, and every comment is automatically backed up to that book's Google Sheet as you write - so commentary you wrote on one device shows up when you open the same book elsewhere
 - 📄 Export to Google Docs (needs Google connected), or download a `.docx` file directly - no account or setup needed at all - both right-to-left, with one clickable link back to Sefaria at the top
+- 🗺️ Concept map per chapter - load a map file, edit it in the app, and jump from any concept to its paragraphs and your commentary (see [CONCEPT_MAPS.md](CONCEPT_MAPS.md))
+- 🖨️ Print a book (or save it as PDF) with its concept map, text and commentary
 - 🌐 Full RTL support for Hebrew
 - 📚 Manage multiple books, including several independently-tracked chapters of the same book
 
@@ -112,6 +114,7 @@ docs/
 └── js/
     ├── storage.js   # Local storage management
     ├── auth.js      # Passphrase authentication
+    ├── conceptMap.js # Concept map file format, sync merge and drawing
     ├── api.js       # Sefaria API & Google Apps Script integration
     ├── ui.js        # UI rendering
     └── app.js       # Main app controller

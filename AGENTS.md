@@ -8,7 +8,8 @@ if you edit one, update the other the same way.
 
 - Static site, no build step: plain `<script>` tags under `docs/js/`, using
   a `window.SC` namespace (`SC.Auth`, `SC.Storage`, `SC.Api`, `SC.UI`,
-  `SC.App`, `SC.CustomBook`). Served via GitHub Pages from `docs/`.
+  `SC.App`, `SC.CustomBook`,
+  `SC.ConceptMap`). Served via GitHub Pages from `docs/`.
 - `gas/Code.gs` is a separate Google Apps Script backend (Sheets/Docs/Drive
   sync), deployed independently as a Web App - see `gas/README.md`.
 

@@ -149,6 +149,15 @@ SC.UI = (function () {
     document.querySelectorAll(".btn-load-more").forEach((b) => (b.disabled = !lastSection.next));
   }
 
+  // The concepts of this paragraph, from the chapter's concept map (if any).
+  function conceptChips(book, ref) {
+    const concepts = SC.ConceptMap.conceptsAt(book, ref);
+    if (!concepts.length) return "";
+    return `<div class="concept-chips">${concepts
+      .map((c) => `<button type="button" class="concept-chip" data-concept="${escapeAttr(c.id)}">${escapeHtml(c.label)}</button>`)
+      .join("")}</div>`;
+  }
+
   function appendSectionRows(container, section, lines, enLines, commentaryMap, book) {
     const rawParagraphs =
       book.source === "custom" && book.customContent
@@ -187,6 +196,7 @@ SC.UI = (function () {
         </div>`
             : ""
         }
+        ${conceptChips(book, ref)}
         <div class="verse-commentary-row">
           <div class="commentary-view" ${existing?.text ? "" : "hidden"}>
             <div class="commentary-text">${linkify(mdBold(escapeHtml(existing?.text || "")))}</div>
@@ -265,6 +275,10 @@ SC.UI = (function () {
     renderReader,
     commentaryRefFor,
     stripTags,
+    escapeHtml,
+    escapeAttr,
+    linkify,
+    mdBold,
     renderChangelog,
   };
 })();
