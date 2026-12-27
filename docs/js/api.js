@@ -165,6 +165,21 @@ SC.Api = (function () {
     return { length: item.length };
   }
 
+  // How many readable sections (reader pages) a book or Part has. Shape
+  // entries nest differently per book (numbers, arrays, or per-node objects
+  // in complex texts), but every non-zero number is one section. Returns null
+  // when Sefaria has no shape for this ref (e.g. a single chapter).
+  async function countSections(ref) {
+    const res = await net(`${BASE}/api/shape/${encodeURIComponent(ref)}`);
+    if (!res.ok) return null;
+    const count = (x) => {
+      if (typeof x === "number") return x > 0 ? 1 : 0;
+      if (Array.isArray(x)) return x.reduce((n, v) => n + count(v), 0);
+      return x && x.chapters !== undefined ? count(x.chapters) : 0;
+    };
+    return count(await res.json()) || null;
+  }
+
   function sefariaUrl(ref) {
     return `${BASE}/${ref.replace(/ /g, "_")}`;
   }
@@ -201,6 +216,7 @@ SC.Api = (function () {
     getSection,
     getCachedSection: cacheGet,
     getShape,
+    countSections,
     sefariaUrl,
     callGas,
     getBookList,
