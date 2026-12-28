@@ -542,6 +542,8 @@ SC.App = (function () {
     // A custom book isn't a single Sefaria ref, so there's nothing for this
     // button to open - hide it rather than link somewhere wrong.
     $("btn-open-sefaria").hidden = currentBook.source === "custom";
+    // Maps point at Sefaria refs, which a custom book doesn't have.
+    $("btn-open-map").hidden = currentBook.source === "custom";
     $("btn-open-sefaria").onclick = () => window.open(SC.Api.sefariaUrl(currentSection.ref), "_blank");
     updateExportLink();
     ensureOfflineAhead(currentBook, currentSection);
@@ -980,6 +982,13 @@ SC.App = (function () {
       }
     });
 
+    $("reader-content").addEventListener("click", (e) => {
+      const chip = e.target.closest(".concept-chip");
+      if (!chip) return;
+      const map = SC.ConceptMap.forSection(currentBook, chip.closest(".verse-row").dataset.ref);
+      if (map) openMap(map.ref, chip.dataset.concept);
+    });
+
     $("reader-content").addEventListener("change", (e) => {
       if (!e.target.classList.contains("tag-select")) return;
       const row = e.target.closest(".verse-row");
@@ -1123,6 +1132,382 @@ SC.App = (function () {
     scheduleBookListSync();
   }
 
+  // ---------- Concept map screen ----------
+  // The open map is always looked up in currentBook by its ref, since a sync
+  // can replace the book object while the screen is open.
+  let mapRef = null;
+  let mapSelected = null;
+
+  function currentMap() {
+    const m = mapRef && currentBook && (currentBook.conceptMaps || {})[mapRef];
+    return m && !m.deleted ? m : null;
+  }
+
+  function openMap(ref, conceptId) {
+    mapRef = ref;
+    mapSelected = conceptId || null;
+    renderMapScreen();
+    SC.UI.showScreen("map");
+    window.scrollTo(0, 0);
+    if (conceptId && window.innerWidth < 800) $("map-panel").scrollIntoView();
+  }
+
+  function renderMapScreen() {
+    const map = currentMap();
+    $("map-title").textContent = map ? map.title || "מפת מושגים" : "מפת מושגים";
+    $("map-empty").hidden = !!map;
+    $("map-body").hidden = !map;
+    $("btn-map-new").hidden = !!map;
+    ["btn-map-add", "btn-map-save-file", "btn-map-delete"].forEach((id) => ($(id).hidden = !map));
+    if (!map) return;
+    if (!map.concepts.some((c) => c.id === mapSelected)) mapSelected = null;
+    drawMap();
+    renderConceptPanel();
+  }
+
+  function drawMap() {
+    $("map-canvas").innerHTML = SC.ConceptMap.toSvg(currentMap(), { selected: mapSelected }).svg;
+  }
+
+  async function saveMap(map) {
+    currentBook.conceptMaps = { ...(currentBook.conceptMaps || {}), [map.ref]: { ...map, updatedAt: Date.now() } };
+    currentBook.updatedAt = Date.now();
+    await persist();
+    scheduleBookListSync();
+  }
+
+  // Applies one edit to a copy of the open map and saves it.
+  async function editMap(change) {
+    const map = structuredClone(currentMap());
+    change(map);
+    await saveMap(map);
+    renderMapScreen();
+  }
+
+  async function loadMapFile(file) {
+    try {
+      const map = SC.ConceptMap.parse(await file.text());
+      const root = currentBook.scopeRef || currentBook.title;
+      if (!SC.ConceptMap.isWithin(map.ref, root)) {
+        throw new Error(`המפה שייכת ל-${map.ref}, ולא לספר הפתוח (${root})`);
+      }
+      await checkMapRefs(map);
+      const existing = (currentBook.conceptMaps || {})[map.ref];
+      if (existing && !existing.deleted && !confirm("כבר יש מפה לפרק הזה. להחליף אותה? התיקונים שעשיתם בה יימחקו.")) return;
+      await saveMap(map);
+      openMap(map.ref);
+      SC.UI.toast(`נטענה מפה: ${map.concepts.length} מושגים, ${map.links.length} קשרים`);
+    } catch (err) {
+      SC.UI.toast(err.message || "טעינת המפה נכשלה", true);
+    }
+  }
+
+  // Every paragraph a map points at must exist. A section that can't be
+  // fetched (offline and not on the device) is let through unchecked.
+  async function checkMapRefs(map) {
+    const refs = [...new Set(map.concepts.flatMap((c) => c.refs))];
+    const sections = [...new Set(refs.map((r) => SC.ConceptMap.splitRef(r).section))];
+    for (const name of sections) {
+      let section;
+      try {
+        section = await SC.Api.getSection(name);
+      } catch (e) {
+        if (!navigator.onLine) continue;
+        throw new Error(`לא נמצא בספריא: ${name}`);
+      }
+      const count = Math.max(section.he.length, section.text.length);
+      const bad = refs.find((r) => {
+        const p = SC.ConceptMap.splitRef(r);
+        return p.section === name && (section.sectionRef !== name || p.index < 0 || p.index >= count);
+      });
+      if (bad) throw new Error(`הפסקה ${bad} אינה קיימת בספריא`);
+    }
+  }
+
+  async function renderConceptPanel() {
+    const map = currentMap();
+    const panel = $("map-panel");
+    const c = map.concepts.find((x) => x.id === mapSelected);
+    if (!c) {
+      panel.innerHTML = '<p class="muted">לחצו על מושג כדי לראות את הפסקאות, הפרשנות והקשרים שלו.</p>';
+      return;
+    }
+    const esc = SC.UI.escapeHtml;
+    const attr = SC.UI.escapeAttr;
+    const name = (id) => map.concepts.find((x) => x.id === id).label;
+    const linkRows = map.links
+      .map((l, i) => ({ l, i }))
+      .filter(({ l }) => l.from === c.id || l.to === c.id)
+      .map(({ l, i }) => {
+        const other = l.from === c.id ? l.to : l.from;
+        const btn = `<button type="button" class="link-btn" data-map-action="select" data-id="${attr(other)}">${esc(name(other))}</button>`;
+        const label = esc(l.label || (l.type === "opposition" ? "מול" : "קשור"));
+        const text = l.type === "opposition" ? `${label} ${btn}` : l.from === c.id ? `${label} ← ${btn}` : `${btn} ← ${label}`;
+        return `<li>${text}${l.origin === "note" ? ' <span class="muted">(מהפרשנות)</span>' : ""} <button type="button" class="tag-chip-remove" data-map-action="delete-link" data-index="${i}" title="מחיקת הקשר">×</button></li>`;
+      })
+      .join("");
+    panel.innerHTML = `
+      <h3>${esc(c.label)}</h3>
+      ${c.origin === "note" ? '<p class="muted">מושג מתוך הפרשנות</p>' : ""}
+      <div class="row-actions">
+        <button type="button" class="link-btn" data-map-action="edit">עריכת המושג</button>
+        <button type="button" class="link-btn" data-map-action="delete">מחיקת המושג</button>
+      </div>
+      <h4>קשרים</h4>
+      <ul class="map-links">${linkRows || '<li class="muted">אין קשרים</li>'}</ul>
+      <button type="button" class="link-btn" data-map-action="add-link">+ קשר</button>
+      <h4>פסקאות ופרשנות</h4>
+      <div id="map-passages"><p class="muted">${c.refs.length ? "טוען..." : "לא שויכו פסקאות"}</p></div>`;
+    if (!c.refs.length) return;
+
+    const commentary = state.commentary[currentBook.id] || {};
+    const parts = await Promise.all(
+      c.refs.map(async (ref) => {
+        const { section, index } = SC.ConceptMap.splitRef(ref);
+        let text;
+        try {
+          const s = await SC.Api.getSection(section);
+          text = SC.UI.stripTags((s.he.length ? s.he : s.text)[index] || "");
+        } catch (e) {
+          text = (commentary[ref] && commentary[ref].heText) || "הטקסט לא שמור במכשיר";
+        }
+        const note = commentary[ref];
+        return `<div class="map-passage">
+          <p>${esc(text)}</p>
+          ${note && note.title ? `<strong>${esc(note.title)}</strong>` : ""}
+          ${note && note.text ? `<div class="commentary-text">${SC.UI.linkify(SC.UI.mdBold(esc(note.text)))}</div>` : ""}
+          <button type="button" class="link-btn" data-map-action="goto" data-ref="${attr(ref)}">מעבר לפסקה ${esc(SC.ConceptMap.shortRef(ref, map.ref))}</button>
+        </div>`;
+      })
+    );
+    // Another concept may have been picked while the text was loading.
+    if (mapSelected === c.id && $("map-passages")) $("map-passages").innerHTML = parts.join("");
+  }
+
+  async function goToParagraph(ref) {
+    try {
+      const section = await SC.Api.getSection(SC.ConceptMap.splitRef(ref).section);
+      currentBook.lastRef = currentSection.sectionRef;
+      currentBook.currentRef = section.sectionRef;
+      currentBook.currentHeRef = section.heRef;
+      currentBook.updatedAt = Date.now();
+      currentSection = section;
+      extraSections = [];
+      await persist();
+      backToReader();
+      const row = [...document.querySelectorAll("#reader-content .verse-row")].find((r) => r.dataset.ref === ref);
+      if (row) row.scrollIntoView({ block: "center" });
+      scheduleBookListSync();
+    } catch (err) {
+      SC.UI.toast(err.message || "שגיאה בטעינת הטקסט", true);
+    }
+  }
+
+  function backToReader() {
+    SC.UI.showScreen("reader");
+    renderCurrentSection();
+  }
+
+  // All paragraphs of the map's chapter, for the concept form's checkboxes.
+  const MAP_SECTION_CAP = 60;
+  async function mapParagraphs(map) {
+    const out = [];
+    const start = await SC.Api.getSection(map.ref);
+    let ref = start.firstAvailableSectionRef;
+    for (let i = 0; ref && i < MAP_SECTION_CAP && SC.ConceptMap.isWithin(ref, map.ref); i++) {
+      const s = await SC.Api.getSection(ref);
+      (s.he.length ? s.he : s.text).forEach((line, n) => {
+        out.push({ ref: SC.UI.commentaryRefFor(s.sectionRef, n), text: SC.UI.stripTags(line) });
+      });
+      ref = s.next;
+    }
+    return out;
+  }
+
+  const SIDE_LABELS = { right: "ימין", center: "אמצע", left: "שמאל" };
+
+  async function showConceptForm(concept) {
+    const map = currentMap();
+    const esc = SC.UI.escapeHtml;
+    const attr = SC.UI.escapeAttr;
+    const c = concept || { id: null, label: "", refs: [], side: "right", row: SC.ConceptMap.nextRow(map.concepts, "right") };
+    const side = (k) => map.columns[k] || SIDE_LABELS[k];
+    let paragraphs;
+    try {
+      paragraphs = await mapParagraphs(map);
+    } catch (e) {
+      // Offline without the text: keep what is already assigned.
+      paragraphs = c.refs.map((ref) => ({ ref, text: "" }));
+    }
+    $("map-panel").innerHTML = `
+      <form id="form-concept" autocomplete="off">
+        <h3>${concept ? "עריכת מושג" : "מושג חדש"}</h3>
+        <label>שם המושג<input type="text" id="input-concept-label" maxlength="80" required value="${attr(c.label)}" /></label>
+        <label>עמודה<select id="select-concept-side">${["right", "center", "left"]
+          .map((k) => `<option value="${k}" ${k === c.side ? "selected" : ""}>${esc(side(k))}</option>`)
+          .join("")}</select></label>
+        <label>שורה (1 היא העליונה, אפשר גם חצאים)<input type="number" id="input-concept-row" min="1" max="200" step="0.5" required value="${c.row + 1}" /></label>
+        <fieldset class="map-refs"><legend>פסקאות</legend>${paragraphs
+          .map(
+            (p) =>
+              `<label class="checkbox-label"><input type="checkbox" value="${attr(p.ref)}" ${c.refs.includes(p.ref) ? "checked" : ""} /><span>${esc(SC.ConceptMap.shortRef(p.ref, map.ref))}: ${esc(p.text.slice(0, 60))}${p.text.length > 60 ? "..." : ""}</span></label>`
+          )
+          .join("")}</fieldset>
+        <div class="row-actions">
+          <button type="submit" class="primary">שמירה</button>
+          <button type="button" class="secondary" data-map-action="cancel">ביטול</button>
+        </div>
+      </form>`;
+    if (!concept) {
+      $("select-concept-side").onchange = (e) => {
+        $("input-concept-row").value = SC.ConceptMap.nextRow(map.concepts, e.target.value) + 1;
+      };
+    }
+    $("form-concept").onsubmit = async (e) => {
+      e.preventDefault();
+      const label = $("input-concept-label").value.trim();
+      if (!label) return;
+      const data = {
+        label,
+        side: $("select-concept-side").value,
+        row: Number($("input-concept-row").value) - 1,
+        refs: [...document.querySelectorAll(".map-refs input:checked")].map((i) => i.value),
+      };
+      const id = c.id || uid();
+      mapSelected = id;
+      await editMap((m) => {
+        const target = m.concepts.find((x) => x.id === id);
+        if (target) Object.assign(target, data);
+        else m.concepts.push({ id, origin: "note", ...data });
+      });
+      SC.UI.toast("נשמר");
+    };
+    $("map-panel").scrollIntoView({ block: "nearest" });
+    $("input-concept-label").focus();
+  }
+
+  function showLinkForm() {
+    const map = currentMap();
+    const from = mapSelected;
+    const others = map.concepts.filter((c) => c.id !== from);
+    if (!others.length) {
+      SC.UI.toast("צריך עוד מושג במפה כדי ליצור קשר");
+      return;
+    }
+    const esc = SC.UI.escapeHtml;
+    $("map-panel").innerHTML = `
+      <form id="form-link" autocomplete="off">
+        <h3>קשר חדש מ"${esc(map.concepts.find((c) => c.id === from).label)}"</h3>
+        <label>אל<select id="select-link-to">${others.map((c) => `<option value="${SC.UI.escapeAttr(c.id)}">${esc(c.label)}</option>`).join("")}</select></label>
+        <label>סוג<select id="select-link-type"><option value="relation">קשר (חץ)</option><option value="opposition">ניגוד</option></select></label>
+        <label>תיאור הקשר<input type="text" id="input-link-label" maxlength="60" placeholder="לדוגמה: מביא לידי" /></label>
+        <div class="row-actions">
+          <button type="submit" class="primary">שמירה</button>
+          <button type="button" class="secondary" data-map-action="cancel">ביטול</button>
+        </div>
+      </form>`;
+    $("form-link").onsubmit = async (e) => {
+      e.preventDefault();
+      const link = {
+        from,
+        to: $("select-link-to").value,
+        type: $("select-link-type").value,
+        label: $("input-link-label").value.trim(),
+        origin: "note",
+      };
+      await editMap((m) => m.links.push(link));
+      SC.UI.toast("נשמר");
+    };
+  }
+
+  function initMapScreen() {
+    $("btn-open-map").onclick = () => {
+      const map = SC.ConceptMap.forSection(currentBook, currentSection.sectionRef);
+      openMap(map ? map.ref : null);
+    };
+    $("btn-back-from-map").onclick = () => {
+      backToReader();
+      window.scrollTo(0, 0);
+    };
+    $("btn-map-load").onclick = () => $("input-map-file").click();
+    $("input-map-file").onchange = async (e) => {
+      const file = e.target.files[0];
+      e.target.value = "";
+      if (file) await loadMapFile(file);
+    };
+    $("btn-map-new").onclick = async () => {
+      // A scoped book is one chapter; in a whole book, map the open section.
+      const ref = currentBook.scopeRef || currentSection.sectionRef;
+      const he = currentBook.scopeRef ? currentBook.scopeHeRef : currentSection.heRef;
+      await saveMap(SC.ConceptMap.normalize({ ref, title: he, concepts: [], links: [] }));
+      openMap(ref);
+    };
+    $("btn-map-add").onclick = () => showConceptForm(null);
+    $("btn-map-save-file").onclick = () => {
+      const { updatedAt, ...map } = currentMap();
+      const blob = new Blob([JSON.stringify(map, null, 1)], { type: "application/json" });
+      downloadBlob(blob, `${map.ref.replace(/[^\w.-]+/g, "-")}.concept-map.json`);
+    };
+    $("btn-map-delete").onclick = async () => {
+      if (!confirm("למחוק את המפה של הפרק הזה? הפרשנות לא תימחק.")) return;
+      currentBook.conceptMaps = { ...currentBook.conceptMaps, [mapRef]: { ref: mapRef, deleted: true, updatedAt: Date.now() } };
+      currentBook.updatedAt = Date.now();
+      await persist();
+      scheduleBookListSync();
+      renderMapScreen();
+      SC.UI.toast("המפה נמחקה");
+    };
+
+    const pick = (e) => {
+      const g = e.target.closest("[data-concept]");
+      if (!g) return false;
+      mapSelected = g.dataset.concept;
+      drawMap();
+      renderConceptPanel();
+      if (window.innerWidth < 800) $("map-panel").scrollIntoView();
+      return true;
+    };
+    $("map-canvas").addEventListener("click", pick);
+    $("map-canvas").addEventListener("keydown", (e) => {
+      if ((e.key === "Enter" || e.key === " ") && pick(e)) e.preventDefault();
+    });
+
+    $("map-panel").addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-map-action]");
+      const map = currentMap();
+      if (!btn || !map) return;
+      const selected = map.concepts.find((c) => c.id === mapSelected);
+      switch (btn.dataset.mapAction) {
+        case "select":
+          mapSelected = btn.dataset.id;
+          renderMapScreen();
+          break;
+        case "goto":
+          goToParagraph(btn.dataset.ref);
+          break;
+        case "edit":
+          showConceptForm(selected);
+          break;
+        case "add-link":
+          showLinkForm();
+          break;
+        case "cancel":
+          renderMapScreen();
+          break;
+        case "delete-link":
+          if (confirm("למחוק את הקשר?")) editMap((m) => m.links.splice(Number(btn.dataset.index), 1));
+          break;
+        case "delete":
+          if (!confirm(`למחוק את המושג "${selected.label}" ואת הקשרים שלו?`)) break;
+          editMap((m) => {
+            m.concepts = m.concepts.filter((c) => c.id !== selected.id);
+            m.links = m.links.filter((l) => l.from !== selected.id && l.to !== selected.id);
+          });
+          break;
+      }
+    });
+  }
+
   // ---------- Google sync / export ----------
   // One sync at a time per book: two overlapping first syncs (no sheetId yet)
   // would each create their own Sheet. Each run first pulls and merges what
@@ -1262,6 +1647,7 @@ SC.App = (function () {
       if (other && localCopy && other !== localCopy && mergeCustomContent(b, b === localCopy ? other : localCopy)) {
         customChanged = true;
       }
+      if (other && localCopy && other !== localCopy) SC.ConceptMap.mergeInto(b, b === localCopy ? other : localCopy);
       if (!other || other === b) return;
       LINK_KEYS.forEach((k) => {
         if (!b[k] && other[k]) b[k] = other[k];
@@ -1484,6 +1870,88 @@ SC.App = (function () {
     }
   }
 
+  function exportLabel(book) {
+    return book.heTitle + (book.scopeHeRef ? " - " + book.scopeHeRef : "");
+  }
+
+  // Each concept map goes right before the first exported paragraph of the
+  // chapter it belongs to. Returns { [entry index]: [map, ...] }.
+  function mapsByEntry(book, entries) {
+    const at = {};
+    SC.ConceptMap.list(book).forEach((map) => {
+      if (!map.concepts.length) return;
+      const i = entries.findIndex((e) => SC.ConceptMap.isWithin(e.ref, map.ref));
+      if (i >= 0) (at[i] = at[i] || []).push(map);
+    });
+    return at;
+  }
+
+  // ---------- Print ----------
+  // Fills #print-root (the only thing the print stylesheet shows) with the
+  // whole book and opens the browser's print dialog, where "Save as PDF" is
+  // also available.
+  async function printBook() {
+    const btn = $("btn-print-book");
+    btn.disabled = true;
+    try {
+      const book = currentBook;
+      const entries = await collectFullText(book, exportProgress);
+      if (!entries.length) {
+        SC.UI.toast("אין תוכן להדפסה");
+        return;
+      }
+      $("print-root").innerHTML = printHtml(book, entries);
+      $("export-status").textContent = "";
+      // Chrome names the saved PDF after the page title.
+      const title = document.title;
+      document.title = exportLabel(book) + " - פרשנות";
+      const done = () => {
+        document.title = title;
+        $("print-root").innerHTML = "";
+      };
+      window.addEventListener("afterprint", done, { once: true });
+      window.print();
+    } catch (err) {
+      $("export-status").textContent = "";
+      SC.UI.toast(err.message || "ההדפסה נכשלה", true);
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  function printHtml(book, entries) {
+    const esc = SC.UI.escapeHtml;
+    const rich = (s) => SC.UI.mdBold(esc(s));
+    const maps = mapsByEntry(book, entries);
+    let lastChapter = null;
+    const body = entries.map((entry, i) => {
+      let html = (maps[i] || []).map(printMapHtml).join("");
+      if (entry.chapter && entry.chapter !== lastChapter) {
+        lastChapter = entry.chapter;
+        html += `<h2>${esc(entry.chapter)}</h2>`;
+      }
+      html += '<div class="print-entry">';
+      if (entry.title) html += `<h3>${esc(entry.title)}</h3>`;
+      if (entry.heText) html += `<p>${book.source === "custom" ? rich(entry.heText) : esc(entry.heText)}</p>`;
+      if (entry.text) html += `<div class="print-comment">${rich(entry.text)}</div>`;
+      if (entry.tags && entry.tags.length) html += `<div class="print-comment print-tags">תגיות: ${esc(entry.tags.join(", "))}</div>`;
+      return html + "</div>";
+    });
+    return `<h1>${esc(exportLabel(book))}</h1>${body.join("")}`;
+  }
+
+  function printMapHtml(map) {
+    const esc = SC.UI.escapeHtml;
+    const items = SC.ConceptMap.outline(map).map(
+      (c) => `<li><strong>${esc(c.label)}</strong>${c.refs ? ` (${esc(c.refs)})` : ""}${c.links.length ? ": " + esc(c.links.join("; ")) : ""}</li>`
+    );
+    return (
+      `<section class="print-map"><h2>${esc(map.title || "מפת מושגים")}</h2>` +
+      `${SC.ConceptMap.toSvg(map, { paper: true }).svg}</section>` +
+      `<section class="print-outline"><h2>המושגים והקשרים</h2><ul>${items.join("")}</ul></section>`
+    );
+  }
+
   // ---------- Word (.docx) export - no Google account needed ----------
   // Runs entirely client-side via the vendored docx.js (js/vendor/docx.min.js)
   // and triggers a normal browser download. One-shot: unlike the Google Doc
@@ -1507,8 +1975,7 @@ SC.App = (function () {
     $("export-status").textContent = "בונה קובץ Word...";
     try {
       const blob = await buildDocxBlob(currentBook, entries);
-      const label = currentBook.heTitle + (currentBook.scopeHeRef ? " - " + currentBook.scopeHeRef : "");
-      downloadBlob(blob, `${label} - פרשנות.docx`);
+      downloadBlob(blob, `${exportLabel(currentBook)} - פרשנות.docx`);
       $("export-status").textContent = "קובץ ה-Word הורד";
     } catch (err) {
       $("export-status").textContent = "";
@@ -1521,9 +1988,9 @@ SC.App = (function () {
   // every paragraph is bidirectional (so it is right-aligned by default and
   // punctuation/numbers order correctly), Hebrew runs are marked RTL, and the
   // default style is RTL + Hebrew so Word's spell-check and fonts match.
-  function buildDocxBlob(book, entries) {
-    const { Document, Packer, Paragraph, TextRun, ExternalHyperlink, HeadingLevel, BorderStyle } = window.docx;
-    const label = book.heTitle + (book.scopeHeRef ? " - " + book.scopeHeRef : "");
+  async function buildDocxBlob(book, entries) {
+    const { Document, Packer, Paragraph, TextRun, ImageRun, ExternalHyperlink, HeadingLevel, BorderStyle } = window.docx;
+    const label = exportLabel(book);
 
     const para = (opts) => new Paragraph({ bidirectional: true, ...opts });
     const heRun = (text, extra) => new TextRun({ text, rightToLeft: true, ...extra });
@@ -1547,8 +2014,34 @@ SC.App = (function () {
     // keeps the document font, comments get their own paragraph style (a
     // sans-serif font, bluish color, indented with a side rule) so they stand
     // apart from the source.
+    const maps = mapsByEntry(book, entries);
+    const addMap = async (map, onFirstPage) => {
+      const png = await SC.ConceptMap.toPng(map);
+      // Fits an A4 page (in pixels at 96 dpi) together with its heading.
+      const scale = Math.min(560 / png.width, 760 / png.height);
+      children.push(
+        para({ heading: HeadingLevel.HEADING_1, pageBreakBefore: !onFirstPage, children: [heRun(map.title || "מפת מושגים")] }),
+        para({
+          children: [
+            new ImageRun({
+              type: "png",
+              data: png.data,
+              transformation: { width: Math.round(png.width * scale), height: Math.round(png.height * scale) },
+              altText: { name: "concept-map", title: map.title || "מפת מושגים", description: "מפת מושגים" },
+            }),
+          ],
+        }),
+        para({ heading: HeadingLevel.HEADING_1, pageBreakBefore: true, children: [heRun("המושגים והקשרים")] })
+      );
+      SC.ConceptMap.outline(map).forEach((c) => {
+        const rest = (c.refs ? ` (${c.refs})` : "") + (c.links.length ? ": " + c.links.join("; ") : "");
+        children.push(para({ children: [heRun(c.label, { bold: true }), heRun(rest)] }));
+      });
+    };
+
     let lastChapter = null;
-    entries.forEach((entry) => {
+    for (const [i, entry] of entries.entries()) {
+      for (const map of maps[i] || []) await addMap(map, i === 0 && map === maps[i][0]);
       if (entry.chapter && entry.chapter !== lastChapter) {
         lastChapter = entry.chapter;
         children.push(para({ heading: HeadingLevel.HEADING_1, children: [heRun(entry.chapter)] }));
@@ -1566,7 +2059,7 @@ SC.App = (function () {
         children.push(para({ style: "Comment", children: [heRun("תגיות: " + entry.tags.join(", "), { italics: true })] }));
       }
       children.push(para({ children: [] }));
-    });
+    }
 
     return Packer.toBlob(
       new Document({
@@ -1726,6 +2219,7 @@ SC.App = (function () {
     $("btn-export-update").onclick = () => exportBook("update");
     $("btn-export-replace").onclick = () => exportBook("replace");
     $("btn-export-docx").onclick = exportDocx;
+    $("btn-print-book").onclick = printBook;
   }
 
   // Asks the server (bypassing every cache) which version is live; if it's
@@ -1784,6 +2278,7 @@ SC.App = (function () {
     initReaderEvents();
     initSettings();
     initHeader();
+    initMapScreen();
     initVersion();
     initOffline();
   }

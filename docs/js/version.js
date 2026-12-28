@@ -3,7 +3,7 @@
 // for fixes) - shown on the "מה חדש?" screen in Settings.
 window.SC = window.SC || {};
 
-SC.APP_VERSION = "1.21.0";
+SC.APP_VERSION = "1.22.0";
 
 // The Apps Script behavior version this app needs (GAS_VERSION in
 // gas/Code.gs, reported by its "ping"). Bump both together.
@@ -18,6 +18,7 @@ SC.SHELL_FILES = [
   "css/style.css",
   "js/vendor/docx.min.js",
   "js/customBook.js",
+  "js/conceptMap.js",
   "js/version.js",
   "js/storage.js",
   "js/auth.js",
@@ -32,6 +33,15 @@ SC.SHELL_FILES = [
 ];
 
 SC.CHANGELOG = [
+  {
+    version: "1.22.0",
+    date: "2026-12-28",
+    changes: [
+      "מפת מושגים לכל פרק: טעינה מקובץ, תצוגה, עריכה ומעבר מכל מושג לפסקאות ולפרשנות - והמפה מסתנכרנת בין המכשירים עם רשימת הספרים",
+      "המושגים של כל פסקה מוצגים לידה במסך הקריאה",
+      "הדפסת הספר: מפת המושגים, הטקסט, הכותרות, הפרשנות והתגיות. המפה נכללת גם בקובץ ה-Word",
+    ],
+  },
   {
     version: "1.21.0",
     date: "2026-12-27",

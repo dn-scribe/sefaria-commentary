@@ -143,7 +143,7 @@
   <section id="screen-reader" class="screen">
     <div class="screen-head">
       <button id="btn-back-to-books" class="icon-btn" title="חזרה לרשימת הספרים">→</button>
-      <div></div>
+      <button id="btn-open-map" class="secondary" title="מפת המושגים של הפרק">🗺️ מפה</button>
       <button id="btn-open-sefaria" class="secondary" title="פתיחה בספריא בכרטיסייה חדשה">ספריא ↗</button>
     </div>
 
@@ -171,8 +171,15 @@
     </div>
 
     <div class="card export-card">
-      <h3>ייצוא</h3>
+      <h3>ייצוא והדפסה</h3>
       <p class="muted">הייצוא כולל תמיד את כל הספר: כל הפסקאות, עם הכותרות והפרשנות שכתבתם - עלול לקחת זמן לספרים גדולים.</p>
+
+      <div class="export-group">
+        <h4>הדפסה</h4>
+        <div class="export-actions">
+          <button id="btn-print-book" class="secondary">🖨️ הדפסת הספר</button>
+        </div>
+      </div>
 
       <div class="export-group">
         <h4>קובץ Word - ללא חשבון Google</h4>
@@ -192,6 +199,27 @@
       </div>
 
       <p id="export-status" class="muted"></p>
+    </div>
+  </section>
+
+  <!-- CONCEPT MAP SCREEN -->
+  <section id="screen-map" class="screen">
+    <div class="screen-head">
+      <button id="btn-back-from-map" class="icon-btn" title="חזרה לקריאה">→</button>
+      <h2 id="map-title">מפת מושגים</h2>
+    </div>
+    <div class="map-actions">
+      <button type="button" id="btn-map-load" class="secondary">📂 טעינת מפה מקובץ</button>
+      <button type="button" id="btn-map-new" class="secondary">מפה ריקה</button>
+      <button type="button" id="btn-map-add" class="secondary">+ מושג</button>
+      <button type="button" id="btn-map-save-file" class="secondary">שמירה לקובץ</button>
+      <button type="button" id="btn-map-delete" class="link-btn">מחיקת המפה</button>
+      <input type="file" id="input-map-file" accept=".json,application/json" hidden />
+    </div>
+    <p id="map-empty" class="muted">אין עדיין מפה לפרק הזה. אפשר לטעון קובץ מפה מוכן, או להתחיל ממפה ריקה. <a href="https://github.com/dn-scribe/sefaria-commentary/blob/main/CONCEPT_MAPS.md" target="_blank" rel="noopener">איך מכינים קובץ מפה ↗</a></p>
+    <div id="map-body" class="map-body" hidden>
+      <div id="map-canvas" class="map-canvas"></div>
+      <div id="map-panel" class="map-panel"></div>
     </div>
   </section>
 
@@ -263,8 +291,12 @@
 
 <div id="toast" class="toast" hidden></div>
 
+<!-- Filled only while printing (see printBook in app.js) -->
+<div id="print-root" lang="he" dir="rtl"></div>
+
 <script src="js/vendor/docx.min.js"></script>
 <script src="js/customBook.js"></script>
+<script src="js/conceptMap.js"></script>
 <script src="js/version.js"></script>
 <script src="js/storage.js"></script>
 <script src="js/auth.js"></script>
