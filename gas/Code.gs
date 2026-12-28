@@ -23,7 +23,7 @@
  * docs/js/version.js - the app compares the two (via "ping") to detect that
  * its Settings URL points at an outdated deployment.
  */
-var GAS_VERSION = 2;
+var GAS_VERSION = 3;
 
 function doGet() {
   return ContentService.createTextOutput("Sefaria Commentary GAS endpoint is running.");
@@ -119,6 +119,39 @@ function appendLinkParagraph(body, label, url) {
   return p;
 }
 
+/** Appends a concept map: heading and drawing on one page, then its concepts
+ * and links as text (nothing in a Doc's picture can be tapped or searched). */
+function appendConceptMap(body, map, onNewPage) {
+  if (onNewPage) body.appendPageBreak();
+  appendRightParagraph(body, map.title).setHeading(DocumentApp.ParagraphHeading.HEADING1);
+
+  var blob = Utilities.newBlob(Utilities.base64Decode(map.png), "image/png", "concept-map.png");
+  var image = body.appendImage(blob);
+  // Page sizes are in points and image sizes in pixels (1pt = 4/3px). The
+  // height leaves room for the document title, link and heading above it.
+  // A pageless Doc may report no page size, hence the A4 fallbacks.
+  var room = {
+    width: (body.getPageWidth() || 595) - (body.getMarginLeft() || 0) - (body.getMarginRight() || 0),
+    height: (body.getPageHeight() || 842) - (body.getMarginTop() || 0) - (body.getMarginBottom() || 0) - 130,
+  };
+  var scale = Math.min((room.width * 4) / 3 / map.width, (room.height * 4) / 3 / map.height);
+  image.setWidth(Math.round(map.width * scale)).setHeight(Math.round(map.height * scale));
+  image.setAltTitle(map.title);
+  var holder = image.getParent();
+  if (holder.getType() === DocumentApp.ElementType.PARAGRAPH) {
+    holder.asParagraph().setHeading(DocumentApp.ParagraphHeading.NORMAL);
+    holder.asParagraph().setAlignment(DocumentApp.HorizontalAlignment.CENTER);
+  }
+
+  body.appendPageBreak();
+  appendRightParagraph(body, "המושגים והקשרים").setHeading(DocumentApp.ParagraphHeading.HEADING1);
+  (map.outline || []).forEach(function (item) {
+    var p = appendBodyParagraph(body, item.label + item.rest, false);
+    p.editAsText().setBold(0, item.label.length - 1, true);
+  });
+  appendBodyParagraph(body, "", false);
+}
+
 /** Sheet always mirrors the full current commentary set for the book - this
  * is what a different device reads back via handleGetCommentary, so it
  * carries the source-text snapshot too, not just the comment. */
@@ -197,11 +230,15 @@ function handleGetCommentary(payload) {
  * mode "update": appends only the entries the client says are new/changed.
  * mode "replace": clears the Doc and writes a fresh full copy (the Doc's
  * own version history in Drive keeps the previous content).
+ * payload.maps (optional) are concept maps, each written before the entry at
+ * its beforeEntry index: { beforeEntry, title, png (base64), width, height,
+ * outline: [{ label, rest }] }.
  */
 function handleExport(payload) {
   var book = payload.book;
   var mode = payload.mode;
   var entries = payload.entries || [];
+  var maps = payload.maps || [];
   var bookUrl = payload.bookUrl || "";
   var ss = getOrCreateSheet(book);
   var doc = getOrCreateDoc(book);
@@ -218,7 +255,10 @@ function handleExport(payload) {
   }
 
   var lastChapter = null;
-  entries.forEach(function (entry) {
+  entries.forEach(function (entry, i) {
+    maps.forEach(function (map) {
+      if (map.beforeEntry === i) appendConceptMap(body, map, i > 0);
+    });
     // Chapter title (Heading 1, whenever the chapter changes), then the
     // paragraph's optional title (Heading 2), the source text, and the
     // comment at the bottom in its own font/color/indent. No per-paragraph

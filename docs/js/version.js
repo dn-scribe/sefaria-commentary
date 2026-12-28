@@ -3,11 +3,11 @@
 // for fixes) - shown on the "מה חדש?" screen in Settings.
 window.SC = window.SC || {};
 
-SC.APP_VERSION = "1.22.0";
+SC.APP_VERSION = "1.23.0";
 
 // The Apps Script behavior version this app needs (GAS_VERSION in
 // gas/Code.gs, reported by its "ping"). Bump both together.
-SC.GAS_VERSION_REQUIRED = 2;
+SC.GAS_VERSION_REQUIRED = 3;
 
 // Files the offline service worker precaches (sw.js) and the "check for
 // update" button re-fetches past the HTTP cache. Add new static files here.
@@ -33,6 +33,11 @@ SC.SHELL_FILES = [
 ];
 
 SC.CHANGELOG = [
+  {
+    version: "1.23.0",
+    date: "2026-12-28",
+    changes: ["ייצוא גרסה מלאה ל-Google Docs כולל כעת את מפת המושגים של כל פרק: הציור, ואחריו רשימת המושגים והקשרים (דורש את הגרסה החדשה של סקריפט Google)"],
+  },
   {
     version: "1.22.0",
     date: "2026-12-28",

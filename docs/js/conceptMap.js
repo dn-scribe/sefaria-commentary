@@ -371,7 +371,7 @@ SC.ConceptMap = (function () {
     return rest.split(":").map((p) => (/^\d+$/.test(p) ? hebrewNumber(Number(p)) : p)).join(", ");
   }
 
-  // One entry per concept: { label, refs: "א, ג; א, ט", links: ["..."] }
+  // One entry per concept: its name, and the rest of its line of text.
   function outline(map) {
     const name = Object.fromEntries(map.concepts.map((c) => [c.id, c.label]));
     return map.concepts
@@ -379,11 +379,17 @@ SC.ConceptMap = (function () {
       .sort((a, b) => a.row - b.row || SIDES.indexOf(a.side) - SIDES.indexOf(b.side))
       .map((c) => ({
         label: c.label,
-        refs: c.refs.map((r) => shortRef(r, map.ref)).join("; "),
-        links: map.links
-          .filter((l) => l.from === c.id)
-          .map((l) => (l.type === "opposition" ? `${l.label || "מול"} ${name[l.to]}` : `${l.label || "קשור"} ← ${name[l.to]}`)),
+        rest: outlineRest(
+          c.refs.map((r) => shortRef(r, map.ref)).join("; "),
+          map.links
+            .filter((l) => l.from === c.id)
+            .map((l) => (l.type === "opposition" ? `${l.label || "מול"} ${name[l.to]}` : `${l.label || "קשור"} ← ${name[l.to]}`))
+        ),
       }));
+  }
+
+  function outlineRest(refs, links) {
+    return (refs ? ` (${refs})` : "") + (links.length ? ": " + links.join("; ") : "");
   }
 
   return { FORMAT, VERSION, parse, normalize, splitRef, isWithin, nextRow, list, forSection, conceptsAt, mergeInto, toSvg, toPng, shortRef, outline };
