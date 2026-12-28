@@ -44,8 +44,9 @@ on its own page, a list of its concepts and links, then the text with titles,
 commentary and tags. To get a PDF, choose "Save as PDF" in the print dialog.
 Books with many chapters can take a while to collect.
 
-The Word export includes the maps too, as pictures. The Google Docs export does
-not.
+The Word export includes the maps too, as pictures. So does a full export to
+Google Docs ("ייצוא גרסה מלאה חדשה", or a book's first export). "עדכון (חדשים
+בלבד)" only appends new commentary, and leaves the maps in the Doc as they were.
 
 ## File format
 

@@ -1845,12 +1845,16 @@ SC.App = (function () {
 
     $("export-status").textContent = "מייצא...";
     try {
+      // Maps go into a complete copy only (including a book's first export):
+      // "update" appends, so it would add every map again each time.
+      const maps = mode === "replace" || !currentBook.docId ? await mapsForGas(currentBook, entries) : [];
       const res = await SC.Api.callGas(state.settings.gasUrl, {
         action: "export",
         mode,
         book: bookRef(currentBook),
         bookUrl: exportBookUrl(currentBook),
         entries,
+        maps,
       });
       currentBook.sheetId = res.sheetId || currentBook.sheetId;
       currentBook.sheetUrl = res.sheetUrl || currentBook.sheetUrl;
@@ -1884,6 +1888,32 @@ SC.App = (function () {
       if (i >= 0) (at[i] = at[i] || []).push(map);
     });
     return at;
+  }
+
+  // The concept maps as handleExport in gas/Code.gs expects them.
+  async function mapsForGas(book, entries) {
+    const out = [];
+    for (const [i, maps] of Object.entries(mapsByEntry(book, entries))) {
+      for (const map of maps) {
+        const png = await SC.ConceptMap.toPng(map);
+        out.push({
+          beforeEntry: Number(i),
+          title: map.title || "מפת מושגים",
+          png: bytesToBase64(png.data),
+          width: png.width,
+          height: png.height,
+          outline: SC.ConceptMap.outline(map),
+        });
+      }
+    }
+    return out;
+  }
+
+  function bytesToBase64(bytes) {
+    let s = "";
+    // In chunks: too many arguments at once overflow the call stack.
+    for (let i = 0; i < bytes.length; i += 8192) s += String.fromCharCode(...bytes.subarray(i, i + 8192));
+    return btoa(s);
   }
 
   // ---------- Print ----------
@@ -1943,7 +1973,7 @@ SC.App = (function () {
   function printMapHtml(map) {
     const esc = SC.UI.escapeHtml;
     const items = SC.ConceptMap.outline(map).map(
-      (c) => `<li><strong>${esc(c.label)}</strong>${c.refs ? ` (${esc(c.refs)})` : ""}${c.links.length ? ": " + esc(c.links.join("; ")) : ""}</li>`
+      (c) => `<li><strong>${esc(c.label)}</strong>${esc(c.rest)}</li>`
     );
     return (
       `<section class="print-map"><h2>${esc(map.title || "מפת מושגים")}</h2>` +
@@ -2034,8 +2064,7 @@ SC.App = (function () {
         para({ heading: HeadingLevel.HEADING_1, pageBreakBefore: true, children: [heRun("המושגים והקשרים")] })
       );
       SC.ConceptMap.outline(map).forEach((c) => {
-        const rest = (c.refs ? ` (${c.refs})` : "") + (c.links.length ? ": " + c.links.join("; ") : "");
-        children.push(para({ children: [heRun(c.label, { bold: true }), heRun(rest)] }));
+        children.push(para({ children: [heRun(c.label, { bold: true }), heRun(c.rest)] }));
       });
     };
 
