@@ -144,16 +144,21 @@ SC.ConceptMap = (function () {
     text: { left: "#ffffff", center: INK, right: INK },
     line: { left: CREAM, right: INK },
     stroke: { left: "none", center: "none", right: "none" },
+    border: { left: 1.5, center: 1.5, right: 1.5 },
+    link: 1.6,
     hot: { left: "#ffd257", right: "#a3123f" },
     opposition: "#c98a6a",
   };
-  // On paper: no solid background (ink), outlined boxes, dark lines.
+  // On paper: outlines only, no filled areas, to save ink. The columns also
+  // differ by border width, so they stay distinct in black and white.
   const PAPER = {
     bg: { left: "#ffffff", right: "#ffffff" },
-    box: { left: "#f3e3ea", center: "#ffffff", right: "#fff3d1" },
+    box: { left: "#ffffff", center: "#ffffff", right: "#ffffff" },
     text: { left: INK, center: INK, right: INK },
     line: { left: "#444444", right: "#444444" },
-    stroke: { left: WINE, center: "#444444", right: "#b98200" },
+    stroke: { left: WINE, center: "#444444", right: "#a87400" },
+    border: { left: 2.6, center: 1.5, right: 1.1 },
+    link: 1.1,
     hot: { left: "#444444", right: "#444444" },
     opposition: "#999999",
   };
@@ -287,7 +292,7 @@ SC.ConceptMap = (function () {
       const boxed = at && at[0] === 200 && a.side !== b.side;
       const textColor = boxed ? INK : P.line[tone];
       return (
-        `<path d="${d}" fill="none" stroke="${color}" stroke-width="${hot ? 3 : 1.6}"` +
+        `<path d="${d}" fill="none" stroke="${color}" stroke-width="${hot ? 3 : P.link}"` +
         (l.origin === "note" ? ' stroke-dasharray="5 4"' : "") +
         (opposed ? "" : ` marker-end="url(#arrow-${color.slice(1)})"`) +
         "/>" +
@@ -308,7 +313,7 @@ SC.ConceptMap = (function () {
       const stroke = on ? P.hot[p.side === "left" ? "left" : "right"] : c.origin === "note" && !paper ? (p.side === "left" ? CREAM : INK) : P.stroke[p.side];
       return (
         `<g class="map-concept" data-concept="${escapeXml(c.id)}" tabindex="0" role="button" aria-pressed="${on}" aria-label="${escapeXml(c.label)}">` +
-        `<rect x="${p.x - w}" y="${p.y - H}" width="${2 * w}" height="${2 * H}" rx="7" fill="${P.box[p.side]}" stroke="${stroke}" stroke-width="${on ? 4 : 1.5}"${c.origin === "note" && !on ? ' stroke-dasharray="5 4"' : ""}/>` +
+        `<rect x="${p.x - w}" y="${p.y - H}" width="${2 * w}" height="${2 * H}" rx="7" fill="${P.box[p.side]}" stroke="${stroke}" stroke-width="${on ? 4 : P.border[p.side]}"${c.origin === "note" && !on ? ' stroke-dasharray="5 4"' : ""}/>` +
         lines
           .map((t, i) => `<text x="${p.x}" y="${p.y + 5 + (i - (lines.length - 1) / 2) * step}" text-anchor="middle" direction="rtl" font-size="${size.toFixed(1)}" font-weight="700" fill="${P.text[p.side]}">${escapeXml(t)}</text>`)
           .join("") +

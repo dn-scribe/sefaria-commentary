@@ -3,7 +3,7 @@
 // for fixes) - shown on the "מה חדש?" screen in Settings.
 window.SC = window.SC || {};
 
-SC.APP_VERSION = "1.23.0";
+SC.APP_VERSION = "1.23.1";
 
 // The Apps Script behavior version this app needs (GAS_VERSION in
 // gas/Code.gs, reported by its "ping"). Bump both together.
@@ -33,6 +33,11 @@ SC.SHELL_FILES = [
 ];
 
 SC.CHANGELOG = [
+  {
+    version: "1.23.1",
+    date: "2026-12-29",
+    changes: ["מפות מושגים בהדפסה, ב-Word וב-Google Docs מצוירות בקווים בלבד, בלי מילוי צבע, כדי לחסוך בדיו. גם הדפסה של מסך המפה מתפריט הדפדפן יוצאת בלי הרקע הכהה"],
+  },
   {
     version: "1.23.0",
     date: "2026-12-28",

@@ -1458,6 +1458,14 @@ SC.App = (function () {
       SC.UI.toast("המפה נמחקה");
     };
 
+    // Printing this screen from the browser's own menu: swap in the paper
+    // colors, since the screen version's solid background wastes ink.
+    window.addEventListener("beforeprint", () => {
+      if (!$("screen-map").classList.contains("active") || !currentMap()) return;
+      $("map-canvas").innerHTML = SC.ConceptMap.toSvg(currentMap(), { paper: true }).svg;
+      window.addEventListener("afterprint", () => currentMap() && drawMap(), { once: true });
+    });
+
     const pick = (e) => {
       const g = e.target.closest("[data-concept]");
       if (!g) return false;
