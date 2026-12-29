@@ -209,6 +209,7 @@
       <h2 id="map-title">מפת מושגים</h2>
     </div>
     <div class="map-actions">
+      <button type="button" id="btn-map-full">🔍 מפה שלמה</button>
       <button type="button" id="btn-map-load" class="secondary">📂 טעינת מפה מקובץ</button>
       <button type="button" id="btn-map-new" class="secondary">מפה ריקה</button>
       <button type="button" id="btn-map-add" class="secondary">+ מושג</button>
@@ -292,11 +293,23 @@
 <div id="toast" class="toast" hidden></div>
 
 <!-- Filled only while printing (see printBook in app.js) -->
+<!-- FULL-SCREEN MAP -->
+<dialog id="map-full" class="map-full" aria-label="מפה שלמה">
+  <div id="map-full-stage" class="map-full-stage"></div>
+  <div class="map-full-bar">
+    <button type="button" id="btn-map-full-close" class="secondary">✕ סגירה</button>
+    <button type="button" id="btn-map-full-fit" class="secondary">כל המפה</button>
+    <button type="button" id="btn-map-full-out" class="secondary" aria-label="הקטנה" title="הקטנה">−</button>
+    <button type="button" id="btn-map-full-in" class="secondary" aria-label="הגדלה" title="הגדלה">+</button>
+  </div>
+</dialog>
+
 <div id="print-root" lang="he" dir="rtl"></div>
 
 <script src="js/vendor/docx.min.js"></script>
 <script src="js/customBook.js"></script>
 <script src="js/conceptMap.js"></script>
+<script src="js/mapViewer.js"></script>
 <script src="js/version.js"></script>
 <script src="js/storage.js"></script>
 <script src="js/auth.js"></script>

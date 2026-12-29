@@ -1158,7 +1158,7 @@ SC.App = (function () {
     $("map-empty").hidden = !!map;
     $("map-body").hidden = !map;
     $("btn-map-new").hidden = !!map;
-    ["btn-map-add", "btn-map-save-file", "btn-map-delete"].forEach((id) => ($(id).hidden = !map));
+    ["btn-map-full", "btn-map-add", "btn-map-save-file", "btn-map-delete"].forEach((id) => ($(id).hidden = !map));
     if (!map) return;
     if (!map.concepts.some((c) => c.id === mapSelected)) mapSelected = null;
     drawMap();
@@ -1466,15 +1466,20 @@ SC.App = (function () {
       window.addEventListener("afterprint", () => currentMap() && drawMap(), { once: true });
     });
 
-    const pick = (e) => {
-      const g = e.target.closest("[data-concept]");
-      if (!g) return false;
-      mapSelected = g.dataset.concept;
+    const select = (id) => {
+      mapSelected = id;
       drawMap();
       renderConceptPanel();
       if (window.innerWidth < 800) $("map-panel").scrollIntoView();
+    };
+    const pick = (e) => {
+      const g = e.target.closest("[data-concept]");
+      if (!g) return false;
+      select(g.dataset.concept);
       return true;
     };
+    SC.MapViewer.init();
+    $("btn-map-full").onclick = () => SC.MapViewer.open(currentMap(), { selected: mapSelected, pick: select });
     $("map-canvas").addEventListener("click", pick);
     $("map-canvas").addEventListener("keydown", (e) => {
       if ((e.key === "Enter" || e.key === " ") && pick(e)) e.preventDefault();
