@@ -350,6 +350,11 @@ code {
      the browser's own print still prints what is on screen. */
   body:has(#print-root > *) > :not(#print-root) { display: none !important; }
   body:has(#print-root > *) #print-root { display: block; }
+  #screen-map .map-actions, #screen-map .icon-btn { display: none; }
+  #screen-map .map-body { display: block; }
+  #screen-map .map-canvas svg { max-height: 225mm; }
+  #screen-map .map-panel { position: static; max-height: none; overflow: visible; }
+  body:has(#screen-map.active) .app-header { display: none; }
   #print-root { font: 12pt/1.6 "Times New Roman", "Noto Serif Hebrew", serif; }
   #print-root h1 { font-size: 22pt; margin: 0 0 8mm; }
   #print-root h2 { font-size: 16pt; margin: 6mm 0 3mm; break-after: avoid; }
