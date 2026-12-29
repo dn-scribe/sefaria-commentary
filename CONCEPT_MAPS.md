@@ -44,6 +44,11 @@ on its own page, a list of its concepts and links, then the text with titles,
 commentary and tags. To get a PDF, choose "Save as PDF" in the print dialog.
 Books with many chapters can take a while to collect.
 
+A long map is folded into strips side by side, so it fits one page with readable
+text. Read the right strip first. A link that runs between strips is marked with
+the same number at both ends (filled where it leaves, empty where it arrives) and
+written out under the map. On screen the map is never folded.
+
 The Word export includes the maps too, as pictures. So does a full export to
 Google Docs ("ייצוא גרסה מלאה חדשה", or a book's first export). "עדכון (חדשים
 בלבד)" only appends new commentary, and leaves the maps in the Doc as they were.

@@ -3,7 +3,7 @@
 // for fixes) - shown on the "מה חדש?" screen in Settings.
 window.SC = window.SC || {};
 
-SC.APP_VERSION = "1.23.1";
+SC.APP_VERSION = "1.24.0";
 
 // The Apps Script behavior version this app needs (GAS_VERSION in
 // gas/Code.gs, reported by its "ping"). Bump both together.
@@ -33,6 +33,11 @@ SC.SHELL_FILES = [
 ];
 
 SC.CHANGELOG = [
+  {
+    version: "1.24.0",
+    date: "2026-12-29",
+    changes: ["מפת מושגים ארוכה מחולקת בהדפסה, ב-Word וב-Google Docs לטורים זה לצד זה בעמוד אחד, כך שהכתב נשאר קריא. קשר שעובר בין הטורים מסומן במספר ונכתב במלואו מתחת למפה"],
+  },
   {
     version: "1.23.1",
     date: "2026-12-29",
