@@ -3,7 +3,7 @@
 // for fixes) - shown on the "מה חדש?" screen in Settings.
 window.SC = window.SC || {};
 
-SC.APP_VERSION = "1.24.0";
+SC.APP_VERSION = "1.25.0";
 
 // The Apps Script behavior version this app needs (GAS_VERSION in
 // gas/Code.gs, reported by its "ping"). Bump both together.
@@ -19,6 +19,7 @@ SC.SHELL_FILES = [
   "js/vendor/docx.min.js",
   "js/customBook.js",
   "js/conceptMap.js",
+  "js/mapViewer.js",
   "js/version.js",
   "js/storage.js",
   "js/auth.js",
@@ -33,6 +34,11 @@ SC.SHELL_FILES = [
 ];
 
 SC.CHANGELOG = [
+  {
+    version: "1.25.0",
+    date: "2026-12-29",
+    changes: ["כפתור \"מפה שלמה\" במסך המפה: כל המפה במסך אחד, עם הגדלה בצביטה והזזה בגרירה. נגיעה במושג פותחת את הפרטים שלו"],
+  },
   {
     version: "1.24.0",
     date: "2026-12-29",

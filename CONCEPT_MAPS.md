@@ -27,6 +27,8 @@ map.
 
 - Tap a concept to see its paragraphs, your current commentary on them, and its
   links. "מעבר לפסקה" opens the paragraph in the reader.
+- **🔍 מפה שלמה** shows the whole map on one screen. Pinch to zoom, drag to move,
+  and tap a concept to go to its details.
 - In the reader, each paragraph lists its concepts. Tapping one opens the map.
 - Add, edit and delete concepts and links from the same screen.
 - **שמירה לקובץ** downloads the map with your edits, in the same format.

@@ -336,6 +336,21 @@ code {
 .map-passage p { margin: 0 0 0.5rem; line-height: 1.7; }
 .map-refs { border: 1px solid var(--border); border-radius: var(--radius); max-height: 16rem; overflow: auto; margin: 0.6rem 0; }
 .map-refs label { align-items: flex-start; margin: 0.4rem 0; }
+.map-full {
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: var(--bg);
+}
+.map-full[open] { display: flex; flex-direction: column; }
+.map-full-stage { -webkit-tap-highlight-color: transparent; flex: 1; min-height: 0; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; }
+.map-full-stage svg { display: block; width: 100%; height: 100%; }
+.map-full-bar { display: flex; justify-content: center; gap: 0.5rem; padding: 0.6rem; background: var(--surface); border-top: 1px solid var(--border); }
 @media (min-width: 800px) {
   .map-body { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .map-panel { position: sticky; top: 5rem; align-self: start; max-height: calc(100vh - 6rem); overflow: auto; }
@@ -350,7 +365,7 @@ code {
      the browser's own print still prints what is on screen. */
   body:has(#print-root > *) > :not(#print-root) { display: none !important; }
   body:has(#print-root > *) #print-root { display: block; }
-  #screen-map .map-actions, #screen-map .icon-btn { display: none; }
+  #screen-map .map-actions, #screen-map .icon-btn, .map-full[open] { display: none; }
   #screen-map .map-body { display: block; }
   #screen-map .map-canvas svg { max-height: 225mm; }
   #screen-map .map-panel { position: static; max-height: none; overflow: visible; }
