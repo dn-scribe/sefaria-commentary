@@ -339,9 +339,95 @@ SC.ConceptMap = (function () {
     };
   }
 
+  // ---------- One A4 page ----------
+  // A long map is folded into strips side by side (the first on the right),
+  // so its text stays readable. A link between strips becomes a numbered
+  // badge at both ends, spelled out under the map.
+  const GAP = 36;
+  const LINE = 19;
+  const PAGE = { width: 178, height: 225 }; // mm inside the margins, under a heading
+
+  // The best way to cut the map into this many strips: strips of similar
+  // height, and few links cut. Null when there are too few rows.
+  function fold(map, strips) {
+    const pos = layout(map);
+    const byY = map.concepts.slice().sort((a, b) => pos[a.id].y - pos[b.id].y);
+    const ys = [...new Set(byY.map((c) => pos[c.id].y))];
+    let best = null;
+    const tryCuts = (cuts) => {
+      const stripOf = (id) => cuts.filter((c) => pos[id].y >= c).length;
+      const parts = Array.from({ length: strips }, (_, i) => byY.filter((c) => stripOf(c.id) === i));
+      if (parts.some((p) => !p.length)) return;
+      const heights = parts.map((p) => pos[p[p.length - 1].id].y - pos[p[0].id].y + TOP + 50);
+      const crossing = map.links.filter((l) => stripOf(l.from) !== stripOf(l.to));
+      const cost = Math.max(...heights) + crossing.length * 30;
+      if (!best || cost < best.cost) best = { cost, parts, crossing, height: Math.max(...heights) };
+    };
+    const choose = (from, cuts) => {
+      if (cuts.length === strips - 1) return tryCuts(cuts);
+      for (let i = from; i < ys.length; i++) choose(i + 1, [...cuts, ys[i]]);
+    };
+    choose(1, []);
+    if (!best) return null;
+    best.width = strips * 400 + (strips - 1) * GAP;
+    best.total = best.height + (best.crossing.length ? 20 + best.crossing.length * LINE : 0);
+    best.scale = Math.min(PAGE.width / best.width, PAGE.height / best.total);
+    return best;
+  }
+
+  // The map for print, Word and Google Docs, in as many strips as give the
+  // largest text on the page (a short map stays in one).
+  function toPageSvg(map) {
+    if (!map.concepts.length) return toSvg(map, { paper: true });
+    const options = [1, 2, 3].map((n) => fold(map, n)).filter(Boolean);
+    const f = options.reduce((a, b) => (b.scale > a.scale * 1.05 ? b : a));
+    const pos = layout(map);
+    const out = [];
+    f.parts.forEach((part, i) => {
+      const x0 = f.width - (i + 1) * 400 - i * GAP;
+      const ids = new Set(part.map((c) => c.id));
+      const top = pos[part[0].id].y;
+      const sub = {
+        ...map,
+        concepts: part.map((c) => ({ ...c, row: (pos[c.id].y - top) / ROW })),
+        links: map.links.filter((l) => ids.has(l.from) && ids.has(l.to)),
+      };
+      const inner = toSvg(sub, { paper: true });
+      out.push(inner.svg.replace("<svg ", `<svg x="${x0}" y="0" width="400" height="${inner.height}" `));
+      if (i > 0) out.push(`<path d="M${x0 + 400 + GAP / 2} 10V${f.height - 20}" stroke="#bbbbbb" stroke-width="1"/>`);
+      const used = {};
+      f.crossing.forEach((l, n) => {
+        [l.from, l.to].forEach((id, end) => {
+          if (!ids.has(id)) return;
+          const p = pos[id];
+          const outward = p.side === "left" ? -1 : 1;
+          const key = id + end;
+          const k = (used[key] = (used[key] || 0) + 1) - 1;
+          const bx = x0 + p.x + outward * (HALF[p.side] - 6 - k * 20);
+          const by = p.y - top + TOP + (end === 0 ? H : -H);
+          const dark = end === 0; // filled where the link leaves, empty where it arrives
+          out.push(
+            `<circle cx="${bx}" cy="${by}" r="9" fill="${dark ? "#222222" : "#ffffff"}" stroke="#222222" stroke-width="1.2"/>` +
+              `<text x="${bx}" y="${by + 4}" text-anchor="middle" font-size="11.5" font-weight="700" fill="${dark ? "#ffffff" : "#222222"}">${n + 1}</text>`
+          );
+        });
+      });
+    });
+    const name = Object.fromEntries(map.concepts.map((c) => [c.id, c.label]));
+    f.crossing.forEach((l, n) => {
+      const mid = l.type === "opposition" ? ` ${l.label || "מול"} ` : ` ← ${l.label ? l.label + " ← " : ""}`;
+      out.push(`<text x="${f.width - 20}" y="${f.height + 14 + n * LINE}" direction="rtl" text-anchor="start" font-size="13" fill="${INK}"><tspan font-weight="700">${n + 1}.</tspan> ${escapeXml(name[l.from] + mid + name[l.to])}</text>`);
+    });
+    return {
+      width: f.width,
+      height: f.total,
+      svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${f.width} ${f.total}" font-family="'Segoe UI','Noto Sans Hebrew',Arial,sans-serif">${out.join("")}</svg>`,
+    };
+  }
+
   // Word needs a bitmap. Returns { data: Uint8Array, width, height }.
   async function toPng(map) {
-    const { svg, width, height } = toSvg(map, { paper: true });
+    const { svg, width, height } = toPageSvg(map);
     const scale = 3;
     const sized = svg.replace("<svg ", `<svg width="${width * scale}" height="${height * scale}" `);
     const img = new Image();
@@ -397,5 +483,5 @@ SC.ConceptMap = (function () {
     return (refs ? ` (${refs})` : "") + (links.length ? ": " + links.join("; ") : "");
   }
 
-  return { FORMAT, VERSION, parse, normalize, splitRef, isWithin, nextRow, list, forSection, conceptsAt, mergeInto, toSvg, toPng, shortRef, outline };
+  return { FORMAT, VERSION, parse, normalize, splitRef, isWithin, nextRow, list, forSection, conceptsAt, mergeInto, toSvg, toPageSvg, toPng, shortRef, outline };
 })();

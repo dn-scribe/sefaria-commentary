@@ -1462,7 +1462,7 @@ SC.App = (function () {
     // colors, since the screen version's solid background wastes ink.
     window.addEventListener("beforeprint", () => {
       if (!$("screen-map").classList.contains("active") || !currentMap()) return;
-      $("map-canvas").innerHTML = SC.ConceptMap.toSvg(currentMap(), { paper: true }).svg;
+      $("map-canvas").innerHTML = SC.ConceptMap.toPageSvg(currentMap()).svg;
       window.addEventListener("afterprint", () => currentMap() && drawMap(), { once: true });
     });
 
@@ -1985,7 +1985,7 @@ SC.App = (function () {
     );
     return (
       `<section class="print-map"><h2>${esc(map.title || "מפת מושגים")}</h2>` +
-      `${SC.ConceptMap.toSvg(map, { paper: true }).svg}</section>` +
+      `${SC.ConceptMap.toPageSvg(map).svg}</section>` +
       `<section class="print-outline"><h2>המושגים והקשרים</h2><ul>${items.join("")}</ul></section>`
     );
   }
